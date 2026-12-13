@@ -1,8 +1,4 @@
-[package]
-name = "killswitch-menubar"
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
-tao = "0.38.0"
-tray-icon = "0.28.0"
+[workspace]
+resolver = "2"
+members = ["crates/core"]
+exclude = ["prototype"]
