@@ -266,8 +266,8 @@ block return out quick inet6 to <eg_v6>
 Whenever the state drops to Blocked, or the exit IP changes, the helper also kills every existing
 pf state to the guarded addresses (`pfctl -k`), which cuts connections that are already open.
 
-Once a second the helper checks that the anchor reference is still in the live ruleset. Every two
-seconds it also checks that pf is enabled, and every six seconds that the anchor still holds its
+Once a second the helper checks that the anchor reference is still in the live ruleset. While
+protection is on, every two seconds it also checks that pf is enabled, and every six seconds that the anchor still holds its
 rules and its tables are not empty. If another program reloaded pf without the anchor, switched pf
 off (`pfctl -d`) or flushed the anchor, the helper turns pf back on, loads the main ruleset, the
 anchor and the tables again, kills open connections to the guarded addresses, and the panel shows
@@ -380,8 +380,8 @@ These are taken word for word from the design spec.
   against tampering. Any admin-group process can change settings or switch protection off."
 - **Other pf tools.** The main ruleset is always rebuilt from the on-disk `/etc/pf.conf` plus the
   anchor line; "tools that replace the main ruleset conflict." Exit Guard re-adds its anchor within
-  a second if that happens, and turns pf back on within two seconds if another tool switches it
-  off. The anchor is evaluated last, so a `quick` pass rule earlier in the main ruleset, added by
+  a second if that happens, and, while protection is on, turns pf back on within two seconds if
+  another tool switches it off. The anchor is evaluated last, so a `quick` pass rule earlier in the main ruleset, added by
   another tool, would win over it; the stock `/etc/pf.conf` has none.
 - **Not per-app.** "pf cannot see apps": rules apply to the guarded services' addresses, whichever
   app connects to them.

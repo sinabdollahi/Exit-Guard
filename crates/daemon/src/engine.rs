@@ -197,14 +197,15 @@ impl<P: Pf> Engine<P> {
         fx
     }
 
-    /// Pushes the tables. While Blocked, also kills states to entries that
-    /// were not in the tables before: block rules only stop new states, so a
-    /// flow opened before the address was guarded would otherwise survive.
+    /// Pushes the tables. Unless protection is off, also kills states to
+    /// entries that were not in the tables before: rules only stop new
+    /// states, so a flow opened before the address was guarded (on any
+    /// interface, even while Allowed) would otherwise survive.
     pub fn ips_changed(&mut self) {
         let (old4, old6) = std::mem::take(&mut self.pushed);
         let r = self.push_tables();
         self.note("push tables", r);
-        if !matches!(self.machine.guard(), Guard::Blocked { .. }) {
+        if matches!(self.machine.guard(), Guard::Disabled) {
             return;
         }
         let (new4, new6) = self.pushed.clone();
@@ -316,11 +317,17 @@ impl<P: Pf> Engine<P> {
     /// the anchor contents (rules, v4 table, v6 table) on odd ticks. If
     /// another program disabled pf or removed the reference, rules or
     /// tables, re-enables pf, reloads everything, kills states to guarded
-    /// addresses and reports it. Also retries a previous failed pf update.
-    /// Returns true if it tried to re-apply.
+    /// addresses and reports it. While protection is off it only restores a
+    /// missing reference: it neither re-enables pf nor reports a reset.
+    /// Also retries a previous failed pf update. Returns true if it tried to
+    /// re-apply.
     pub fn ensure_anchor(&mut self) -> bool {
         let missing = !matches!(self.pf.anchor_referenced(), Ok(true));
-        let disabled = self.tick.is_multiple_of(2) && matches!(self.pf.is_enabled(), Ok(false));
+        // With protection off (empty anchor) pf being disabled is the user's
+        // or another tool's business, not a reset of ours.
+        let active = self.current != RuleSet::Empty;
+        let disabled =
+            active && self.tick.is_multiple_of(2) && matches!(self.pf.is_enabled(), Ok(false));
         let flushed = self.tick % 2 == 1 && self.anchor_flushed();
         self.tick = self.tick.wrapping_add(1);
         let reset = missing || disabled || flushed;
@@ -347,7 +354,7 @@ impl<P: Pf> Engine<P> {
                 self.pending_kill = true;
             }
         }
-        if reset {
+        if reset && active {
             self.reset_at = Some(unix_now());
         }
         if !self.dirty {
@@ -637,6 +644,34 @@ mod tests {
         e.pf_mut().calls.clear();
         assert!(!watch_cycle(&mut e));
         assert!(e.pf().calls.is_empty());
+    }
+
+    #[test]
+    fn newly_learned_ip_while_allowed_is_killed() {
+        let mut e = allowed_engine();
+        e.pf_mut().calls.clear();
+        e.store
+            .insert("chatgpt", "198.51.100.8".parse().unwrap(), 2);
+        e.ips_changed();
+        assert_eq!(kills(&e), ["kill:198.51.100.8/32"]);
+    }
+
+    #[test]
+    fn watchdog_leaves_pf_alone_while_off() {
+        let mut e = Engine::start(FakePf::default(), cfg(false), store(), 1, "").unwrap();
+        e.pf_mut().referenced = true;
+        e.pf_mut().disabled = true;
+        e.pf_mut().calls.clear();
+        assert!(!watch_cycle(&mut e));
+        assert!(e.pf().calls.is_empty(), "{:?}", e.pf().calls);
+        assert_eq!(e.take_new_token(), None);
+        assert_eq!(e.reset_at, None);
+        assert_eq!(e.status().last_error, None);
+        // A missing reference is still restored, but not reported as a reset.
+        e.pf_mut().referenced = false;
+        assert!(e.ensure_anchor());
+        assert!(!e.pf().calls.contains(&"enable".to_string()));
+        assert_eq!(e.reset_at, None);
     }
 
     #[test]
