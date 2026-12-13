@@ -443,6 +443,12 @@ Exit Guard needs a VPN that creates a `utun` interface and routes all traffic. C
 Your VPN is in split-tunnel mode. Turn on "route all traffic" / "full tunnel" / disable split
 tunnelling in your VPN client.
 
+**"Bootstrap failed: 5" when installing the helper.**
+Versions before 0.1.2 copied the download quarantine flag onto the helper, and macOS refuses to
+start a quarantined background service. Update to 0.1.2, or fix it in Terminal:
+`sudo xattr -d com.apple.quarantine /Library/PrivilegedHelperTools/com.exitguard.daemon /Library/LaunchDaemons/com.exitguard.daemon.plist`
+then `sudo launchctl bootstrap system /Library/LaunchDaemons/com.exitguard.daemon.plist`.
+
 **"Country check failed".**
 The trace request through the tunnel failed twice on every endpoint. The tunnel may be up but not
 passing traffic, or your VPN blocks Cloudflare. Test it with

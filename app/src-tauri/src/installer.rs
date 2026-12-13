@@ -143,6 +143,12 @@ pub fn install_script(daemon: &Path, plist: &Path) -> String {
             "install -m 0644 -o root -g wheel {} {PLIST_DST}",
             shell_quote(plist)
         ),
+        // A downloaded app is quarantined and the copies inherit it; launchd
+        // then refuses the job ("Bootstrap failed: 5"). The user already
+        // approved the app (Open Anyway), so clear it on our two files only.
+        format!(
+            "{{ /usr/bin/xattr -d com.apple.quarantine {DAEMON_DST} {PLIST_DST} 2>/dev/null || true; }}"
+        ),
         format!("launchctl bootstrap system {PLIST_DST}"),
     ];
     format!("{stop}; {}", steps.join(" && "))
@@ -297,6 +303,24 @@ mod tests {
         assert!(s.contains(
             "launchctl bootstrap system /Library/LaunchDaemons/com.exitguard.daemon.plist"
         ));
+    }
+
+    #[test]
+    fn install_script_clears_quarantine_before_bootstrap() {
+        // A downloaded app carries com.apple.quarantine; copied onto the
+        // helper it makes `launchctl bootstrap` fail with error 5.
+        let s = install_script(Path::new("/s/d"), Path::new("/s/p.plist"));
+        let clear = s
+            .find("{ /usr/bin/xattr -d com.apple.quarantine /Library/PrivilegedHelperTools/com.exitguard.daemon /Library/LaunchDaemons/com.exitguard.daemon.plist 2>/dev/null || true; }")
+            .expect("quarantine clear step");
+        let plist = s.find("install -m 0644").unwrap();
+        let boot = s.find("launchctl bootstrap").unwrap();
+        assert!(plist < clear && clear < boot);
+        assert!(std::process::Command::new("/bin/sh")
+            .args(["-n", "-c", &s])
+            .status()
+            .unwrap()
+            .success());
     }
 
     #[test]
