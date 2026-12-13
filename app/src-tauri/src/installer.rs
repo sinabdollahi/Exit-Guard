@@ -31,8 +31,12 @@ pub enum HelperState {
     Missing,
     /// Installed but not answering (timeout, busy): not a reason to set up again.
     Unresponsive,
-    Running { version: String },
-    Outdated { version: String },
+    Running {
+        version: String,
+    },
+    Outdated {
+        version: String,
+    },
 }
 
 pub trait HelperInstaller {
@@ -55,14 +59,18 @@ impl ScriptInstaller {
         let macos = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         let s = ScriptInstaller {
             bundle_daemon: macos.join("exitguardd"),
-            bundle_plist: macos.join("../Library/LaunchDaemons").join(format!("{LABEL}.plist")),
+            bundle_plist: macos
+                .join("../Library/LaunchDaemons")
+                .join(format!("{LABEL}.plist")),
         };
         #[cfg(debug_assertions)]
         if !s.bundle_daemon.exists() || !s.bundle_plist.exists() {
             let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
             return ScriptInstaller {
                 bundle_daemon: root.join("target/release/exitguardd"),
-                bundle_plist: root.join("crates/daemon/launchd").join(format!("{LABEL}.plist")),
+                bundle_plist: root
+                    .join("crates/daemon/launchd")
+                    .join(format!("{LABEL}.plist")),
             };
         }
         s
@@ -103,7 +111,9 @@ impl HelperInstaller for ScriptInstaller {
 
 pub fn helper_state_from(res: Result<Response, String>, app_version: &str) -> HelperState {
     match res {
-        Ok(Response::Status(s)) if s.version == app_version => HelperState::Running { version: s.version },
+        Ok(Response::Status(s)) if s.version == app_version => {
+            HelperState::Running { version: s.version }
+        }
         Ok(Response::Status(s)) => HelperState::Outdated { version: s.version },
         Err(e) if e != "helper_not_running" => HelperState::Unresponsive,
         _ => HelperState::Missing,
@@ -125,8 +135,14 @@ pub fn install_script(daemon: &Path, plist: &Path) -> String {
     );
     let steps = [
         "install -d -o root -g wheel -m 0755 /Library/PrivilegedHelperTools".to_string(),
-        format!("install -m 0755 -o root -g wheel {} {DAEMON_DST}", shell_quote(daemon)),
-        format!("install -m 0644 -o root -g wheel {} {PLIST_DST}", shell_quote(plist)),
+        format!(
+            "install -m 0755 -o root -g wheel {} {DAEMON_DST}",
+            shell_quote(daemon)
+        ),
+        format!(
+            "install -m 0644 -o root -g wheel {} {PLIST_DST}",
+            shell_quote(plist)
+        ),
         format!("launchctl bootstrap system {PLIST_DST}"),
     ];
     format!("{stop}; {}", steps.join(" && "))
@@ -177,9 +193,15 @@ pub fn make_stage_dir() -> std::io::Result<PathBuf> {
     static COUNTER: AtomicU32 = AtomicU32::new(0);
     let mut last = None;
     for _ in 0..16 {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("exitguard-install.{}.{nanos:x}.{n}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "exitguard-install.{}.{nanos:x}.{n}",
+            std::process::id()
+        ));
         match fs::DirBuilder::new().mode(0o700).create(&dir) {
             Ok(()) => return Ok(dir),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => last = Some(e),
@@ -191,7 +213,10 @@ pub fn make_stage_dir() -> std::io::Result<PathBuf> {
 
 /// Country to pre-select in onboarding: the current exit, but only when a
 /// full VPN tunnel is up (otherwise the trace shows the real location).
-pub fn preselect(detect: &TunnelDetect, fetch_trace: impl FnOnce() -> Result<String, String>) -> Option<String> {
+pub fn preselect(
+    detect: &TunnelDetect,
+    fetch_trace: impl FnOnce() -> Result<String, String>,
+) -> Option<String> {
     if !matches!(detect, TunnelDetect::Full(_)) {
         return None;
     }
@@ -200,7 +225,10 @@ pub fn preselect(detect: &TunnelDetect, fetch_trace: impl FnOnce() -> Result<Str
 }
 
 fn run(cmd: &str, args: &[&str]) -> Result<String, String> {
-    let out = Command::new(cmd).args(args).output().map_err(|e| e.to_string())?;
+    let out = Command::new(cmd)
+        .args(args)
+        .output()
+        .map_err(|e| e.to_string())?;
     if !out.status.success() {
         return Err(format!("{cmd} failed"));
     }
@@ -208,7 +236,15 @@ fn run(cmd: &str, args: &[&str]) -> Result<String, String> {
 }
 
 /// `-q` first so ~/.curlrc is ignored; `--noproxy *` so proxy env can't redirect it.
-const TRACE_CURL_ARGS: &[&str] = &["-q", "--noproxy", "*", "-sS", "-m", "3", "https://1.1.1.1/cdn-cgi/trace"];
+const TRACE_CURL_ARGS: &[&str] = &[
+    "-q",
+    "--noproxy",
+    "*",
+    "-sS",
+    "-m",
+    "3",
+    "https://1.1.1.1/cdn-cgi/trace",
+];
 
 /// One-off, app-side exit-country lookup for onboarding.
 pub fn current_exit_country() -> Option<String> {
@@ -248,13 +284,18 @@ mod tests {
             Path::new("/x/y.plist"),
         );
         assert!(s.contains("'/Applications/Exit Guard.app/Contents/MacOS/exitguardd'"));
-        assert!(s.contains("launchctl bootstrap system /Library/LaunchDaemons/com.exitguard.daemon.plist"));
+        assert!(s.contains(
+            "launchctl bootstrap system /Library/LaunchDaemons/com.exitguard.daemon.plist"
+        ));
     }
 
     #[test]
     fn install_script_order_and_modes() {
         let s = install_script(Path::new("/s/d"), Path::new("/s/p.plist"));
-        let at = |needle: &str| s.find(needle).unwrap_or_else(|| panic!("missing {needle:?} in {s}"));
+        let at = |needle: &str| {
+            s.find(needle)
+                .unwrap_or_else(|| panic!("missing {needle:?} in {s}"))
+        };
         let bootout = at("launchctl bootout system/com.exitguard.daemon 2>/dev/null || true");
         let wait = at("launchctl print system/com.exitguard.daemon");
         let dir = at("install -d -o root -g wheel -m 0755 /Library/PrivilegedHelperTools");
@@ -275,7 +316,10 @@ mod tests {
     #[test]
     fn applescript_wraps_and_escapes() {
         let a = applescript(r#"echo "x" '\'"#);
-        assert_eq!(a, r#"do shell script "echo \"x\" '\\'" with administrator privileges"#);
+        assert_eq!(
+            a,
+            r#"do shell script "echo \"x\" '\\'" with administrator privileges"#
+        );
     }
 
     #[test]
@@ -298,66 +342,120 @@ mod tests {
     #[test]
     fn scripts_are_valid_sh() {
         // `sh -n` parses without running anything.
-        for s in [install_script(Path::new("/t/it's here/d"), Path::new("/t/p")), uninstall_script()] {
-            let ok = std::process::Command::new("/bin/sh").args(["-n", "-c", &s]).status().unwrap().success();
+        for s in [
+            install_script(Path::new("/t/it's here/d"), Path::new("/t/p")),
+            uninstall_script(),
+        ] {
+            let ok = std::process::Command::new("/bin/sh")
+                .args(["-n", "-c", &s])
+                .status()
+                .unwrap()
+                .success();
             assert!(ok, "sh -n rejected: {s}");
         }
     }
 
     #[test]
     fn cancelled_password_prompt_is_recognised() {
-        assert_eq!(osascript_error("0:47: execution error: User canceled. (-128)"), CANCELLED);
+        assert_eq!(
+            osascript_error("0:47: execution error: User canceled. (-128)"),
+            CANCELLED
+        );
         assert!(osascript_error("execution error: boom (1)").contains("boom"));
     }
 
     #[test]
     fn outdated_when_version_differs() {
-        assert!(matches!(helper_state_from(Ok(status_with_version("0.0.1")), "0.1.0"), HelperState::Outdated { .. }));
+        assert!(matches!(
+            helper_state_from(Ok(status_with_version("0.0.1")), "0.1.0"),
+            HelperState::Outdated { .. }
+        ));
     }
 
     #[test]
     fn running_when_version_matches() {
         assert_eq!(
             helper_state_from(Ok(status_with_version("0.1.0")), "0.1.0"),
-            HelperState::Running { version: "0.1.0".into() }
+            HelperState::Running {
+                version: "0.1.0".into()
+            }
         );
     }
 
     #[test]
     fn unresponsive_when_helper_errors_or_times_out() {
-        for e in ["read from helper failed: timed out", "cannot connect to helper: busy"] {
-            assert_eq!(helper_state_from(Err(e.into()), "0.1.0"), HelperState::Unresponsive);
+        for e in [
+            "read from helper failed: timed out",
+            "cannot connect to helper: busy",
+        ] {
+            assert_eq!(
+                helper_state_from(Err(e.into()), "0.1.0"),
+                HelperState::Unresponsive
+            );
         }
     }
 
     #[test]
     fn missing_when_not_reachable() {
-        assert_eq!(helper_state_from(Err("helper_not_running".into()), "0.1.0"), HelperState::Missing);
         assert_eq!(
-            helper_state_from(Ok(Response::Error { message: "uninstalled".into() }), "0.1.0"),
+            helper_state_from(Err("helper_not_running".into()), "0.1.0"),
+            HelperState::Missing
+        );
+        assert_eq!(
+            helper_state_from(
+                Ok(Response::Error {
+                    message: "uninstalled".into()
+                }),
+                "0.1.0"
+            ),
             HelperState::Missing
         );
     }
 
     fn full() -> TunnelDetect {
-        TunnelDetect::Full(exitguard_core::Tunnel { ifname: "utun4".into(), local_ip: "10.0.0.2".parse().unwrap(), server_ip: None })
+        TunnelDetect::Full(exitguard_core::Tunnel {
+            ifname: "utun4".into(),
+            local_ip: "10.0.0.2".parse().unwrap(),
+            server_ip: None,
+        })
     }
 
     #[test]
     fn preselect_only_with_full_tunnel() {
         let mut called = false;
-        assert_eq!(preselect(&TunnelDetect::None, || { called = true; Ok(String::new()) }), None);
-        assert_eq!(preselect(&TunnelDetect::SplitOnly("utun4".into()), || { called = true; Ok(String::new()) }), None);
+        assert_eq!(
+            preselect(&TunnelDetect::None, || {
+                called = true;
+                Ok(String::new())
+            }),
+            None
+        );
+        assert_eq!(
+            preselect(&TunnelDetect::SplitOnly("utun4".into()), || {
+                called = true;
+                Ok(String::new())
+            }),
+            None
+        );
         assert!(!called, "no trace request without a full tunnel");
-        assert_eq!(preselect(&full(), || Ok("ip=203.0.113.24\nloc=GB\n".into())), Some("GB".into()));
+        assert_eq!(
+            preselect(&full(), || Ok("ip=203.0.113.24\nloc=GB\n".into())),
+            Some("GB".into())
+        );
     }
 
     #[test]
     fn preselect_nothing_on_failure_or_unknown() {
         assert_eq!(preselect(&full(), || Err("timeout".into())), None);
         assert_eq!(preselect(&full(), || Ok("garbage".into())), None);
-        assert_eq!(preselect(&full(), || Ok("ip=1.2.3.4\nloc=XX\n".into())), None);
-        assert_eq!(preselect(&full(), || Ok("ip=1.2.3.4\nloc=T1\n".into())), None);
+        assert_eq!(
+            preselect(&full(), || Ok("ip=1.2.3.4\nloc=XX\n".into())),
+            None
+        );
+        assert_eq!(
+            preselect(&full(), || Ok("ip=1.2.3.4\nloc=T1\n".into())),
+            None
+        );
     }
 
     #[test]
@@ -365,7 +463,10 @@ mod tests {
         assert_eq!(TRACE_CURL_ARGS[0], "-q");
         assert!(TRACE_CURL_ARGS.windows(2).any(|w| w == ["--noproxy", "*"]));
         assert!(TRACE_CURL_ARGS.windows(2).any(|w| w == ["-m", "3"]));
-        assert_eq!(TRACE_CURL_ARGS.last(), Some(&"https://1.1.1.1/cdn-cgi/trace"));
+        assert_eq!(
+            TRACE_CURL_ARGS.last(),
+            Some(&"https://1.1.1.1/cdn-cgi/trace")
+        );
     }
 
     #[test]
@@ -374,7 +475,10 @@ mod tests {
         let a = make_stage_dir().unwrap();
         let b = make_stage_dir().unwrap();
         assert_ne!(a, b);
-        assert_eq!(std::fs::metadata(&a).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(
+            std::fs::metadata(&a).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
         std::fs::remove_dir(&a).unwrap();
         std::fs::remove_dir(&b).unwrap();
     }

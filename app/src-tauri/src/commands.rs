@@ -1,7 +1,7 @@
 use crate::client::request;
 use crate::installer::{self, HelperInstaller, HelperState, ScriptInstaller};
-use exitguard_core::{parse_custom_list, Request, Response, Service, Status};
 use crate::tray;
+use exitguard_core::{parse_custom_list, Request, Response, Service, Status};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
@@ -36,7 +36,13 @@ pub async fn presets() -> Result<Vec<Service>, String> {
 pub async fn countries() -> Result<Vec<(String, String, String)>, String> {
     Ok(exitguard_core::countries()
         .iter()
-        .map(|(code, name)| (code.to_string(), name.to_string(), exitguard_core::flag(code)))
+        .map(|(code, name)| {
+            (
+                code.to_string(),
+                name.to_string(),
+                exitguard_core::flag(code),
+            )
+        })
         .collect())
 }
 
@@ -77,7 +83,9 @@ pub fn quit(app: tauri::AppHandle) {
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -102,7 +110,10 @@ pub async fn uninstall_helper(app: AppHandle) -> Result<(), String> {
 
 /// Run `f` (which may show the admin password prompt) with the popover kept
 /// open, then give it focus back.
-async fn pinned(app: &AppHandle, f: impl FnOnce() -> Result<(), String> + Send + 'static) -> Result<(), String> {
+async fn pinned(
+    app: &AppHandle,
+    f: impl FnOnce() -> Result<(), String> + Send + 'static,
+) -> Result<(), String> {
     let pin = app.state::<tray::Pinned>();
     pin.set(true);
     let r = blocking(f).await;

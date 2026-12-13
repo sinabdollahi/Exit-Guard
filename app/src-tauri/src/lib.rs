@@ -10,7 +10,10 @@ use tauri::{Emitter, Manager, WindowEvent};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_positioner::init())
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .manage(tray::LastHide::default())
         .manage(tray::Pinned::default())
         .invoke_handler(tauri::generate_handler![
@@ -66,12 +69,17 @@ pub fn run() {
 
 /// One poll: (event payload, tray state key).
 async fn poll() -> (serde_json::Value, String) {
-    match tauri::async_runtime::spawn_blocking(|| client::request(&exitguard_core::Request::Status)).await {
+    match tauri::async_runtime::spawn_blocking(|| client::request(&exitguard_core::Request::Status))
+        .await
+    {
         Ok(Ok(exitguard_core::Response::Status(s))) => {
             let state = s.state.clone();
             (serde_json::to_value(&s).unwrap_or_default(), state)
         }
-        Ok(Err(e)) if e == "helper_not_running" => (serde_json::json!({ "helper": "missing" }), "disabled".into()),
+        Ok(Err(e)) if e == "helper_not_running" => (
+            serde_json::json!({ "helper": "missing" }),
+            "disabled".into(),
+        ),
         // Helper exists but did not answer properly: we can't vouch for protection.
         _ => (serde_json::json!({ "helper": "error" }), "blocked".into()),
     }
