@@ -10,6 +10,8 @@ pub const DAEMON: &str = "/Library/PrivilegedHelperTools/com.exitguard.daemon";
 pub const PLIST: &str = "/Library/LaunchDaemons/com.exitguard.daemon.plist";
 pub const LABEL: &str = "com.exitguard.daemon";
 pub const PF_CONF: &str = "/etc/pf.conf";
+/// launchd's stdout/stderr file for the daemon (see the plist).
+pub const LOG: &str = "/var/log/exitguard.log";
 
 /// Filesystem locations used by the daemon; injectable so tests never touch
 /// system directories.
@@ -22,6 +24,7 @@ pub struct Paths {
     pub socket: PathBuf,
     pub daemon: PathBuf,
     pub plist: PathBuf,
+    pub log: PathBuf,
 }
 
 impl Paths {
@@ -34,6 +37,7 @@ impl Paths {
             socket: SOCKET.into(),
             daemon: DAEMON.into(),
             plist: PLIST.into(),
+            log: LOG.into(),
         }
     }
 }

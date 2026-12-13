@@ -397,6 +397,7 @@ mod tests {
             socket: dir.join("sock"),
             daemon: dir.join("bin"),
             plist: dir.join("plist"),
+            log: dir.join("log"),
         };
         let config = Config {
             enabled,

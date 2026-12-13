@@ -35,7 +35,7 @@ fn die(what: &str, e: impl std::fmt::Display) -> ! {
 /// the job shortly after (so the uninstall reply can still be delivered).
 fn remove_installation(p: &Paths) {
     let _ = fs::remove_dir_all(&p.dir);
-    for f in [&p.socket, &p.plist, &p.daemon] {
+    for f in [&p.socket, &p.plist, &p.daemon, &p.log] {
         let _ = fs::remove_file(f);
     }
     let target = format!("system/{}", paths::LABEL);
@@ -53,8 +53,9 @@ fn main() {
     let paths = Paths::system();
     let now = unix_now();
 
-    // 1. Data dir.
+    // 1. Data dir, owned by root:wheel even if it already existed.
     if let Err(e) = fs::create_dir_all(&paths.dir)
+        .and_then(|_| std::os::unix::fs::lchown(&paths.dir, Some(0), Some(0)))
         .and_then(|_| fs::set_permissions(&paths.dir, fs::Permissions::from_mode(0o755)))
     {
         die("data dir", e);

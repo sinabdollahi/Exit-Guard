@@ -19,10 +19,22 @@ fn valid_ifname(s: &str) -> bool {
         .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
 }
 
+/// `-q` first so root's ~/.curlrc is ignored; `--noproxy *` so proxy
+/// settings cannot send the check elsewhere.
 fn curl_args(ifname: &str, url: &str) -> Vec<String> {
-    ["--interface", ifname, "-sS", "-m", "3", url]
-        .map(String::from)
-        .to_vec()
+    [
+        "-q",
+        "--noproxy",
+        "*",
+        "--interface",
+        ifname,
+        "-sS",
+        "-m",
+        "3",
+        url,
+    ]
+    .map(String::from)
+    .to_vec()
 }
 
 fn fetch(ifname: &str, url: &str) -> Result<String, String> {
@@ -91,6 +103,9 @@ mod tests {
         assert_eq!(
             a,
             [
+                "-q",
+                "--noproxy",
+                "*",
                 "--interface",
                 "utun5",
                 "-sS",
