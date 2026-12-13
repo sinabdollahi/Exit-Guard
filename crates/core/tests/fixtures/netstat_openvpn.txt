@@ -1,0 +1,28 @@
+Routing tables
+
+Internet:
+Destination        Gateway            Flags               Netif Expire
+0/1                172.31.0.1         UGScg                utun5
+default            192.168.1.1        UGScg                  en0
+198.51.100.37/32   192.168.1.1        UGSc                   en0
+127                127.0.0.1          UCS                    lo0
+127.0.0.1          127.0.0.1          UH                     lo0
+127.24.130.141     127.24.130.141     UH                     lo0
+128.0/1            172.31.0.1         UGSc                 utun5
+169.254            link#11            UCS                    en0 !
+192.168.1/24       link#11            UCS                    en0 !
+192.168.1.1/32     link#11            UCS                    en0 !
+192.168.1.1        2:0:0:0:0:1        UHLWIir                en0 1200
+192.168.1.50       2:0:0:0:0:2        UHLWI                  en0 676
+192.168.1.56       2:0:0:0:0:3        UHLWI                  en0 1176
+192.168.1.58       2:0:0:0:0:4        UHLWI                  en0 1138
+192.168.1.110/32   link#11            UCS                    en0 !
+192.168.1.110      2:0:0:0:0:5        UHLWI                  lo0
+192.168.1.113      link#11            UHLWI                  en0 !
+192.168.1.255      ff:ff:ff:ff:ff:ff  UHLWbI                 en0 !
+172.31/17          172.31.77.36       UGSc                 utun5
+172.31.0.1         172.31.77.36       UHr                  utun5
+224.0.0/4          link#11            UmCS                   en0 !
+224.0.0.251        1:0:5e:0:0:fb      UHmLWI                 en0
+255.255.255.255/32 link#11            UCS                    en0 !
+
