@@ -111,6 +111,11 @@ impl<P: Pf> Daemon<P> {
     }
 
     fn apply(&mut self, i: Input) {
+        // Re-resolve on a tunnel change (VPN DNS may answer differently) and
+        // when protection is turned on.
+        if matches!(i, Input::Tunnel(_) | Input::SetEnabled(true)) {
+            let _ = self.kick.send(());
+        }
         if self.engine.input(i).check_now {
             self.dispatch_check();
         }
@@ -359,6 +364,7 @@ mod tests {
         now: Rc<Cell<u64>>,
         dir: PathBuf,
         removed: Rc<Cell<bool>>,
+        kicks: Receiver<()>,
     }
 
     impl Drop for H {
@@ -400,7 +406,7 @@ mod tests {
         };
         let engine = Engine::start(FakePf::default(), config, IpStore::default(), 1, "").unwrap();
         let (jtx, jobs) = channel();
-        let (ktx, _krx) = channel();
+        let (ktx, kicks) = channel();
         let now = Rc::new(Cell::new(100));
         let n2 = now.clone();
         let removed = Rc::new(Cell::new(false));
@@ -421,6 +427,7 @@ mod tests {
             now,
             dir,
             removed,
+            kicks,
         }
     }
 
@@ -689,6 +696,25 @@ mod tests {
             },
         }));
         assert_eq!(h.d.engine.status().state, "allowed");
+    }
+
+    #[test]
+    fn tunnel_change_and_enable_kick_the_resolver() {
+        let mut h = harness(false);
+        while h.kicks.try_recv().is_ok() {}
+        full(&mut h);
+        assert!(h.kicks.try_recv().is_ok());
+        h.d.handle(Event::Input(Input::Tunnel(TunnelDetect::None)));
+        assert!(h.kicks.try_recv().is_ok());
+        h.d.handle_request(Request::SetEnabled { enabled: true });
+        assert!(h.kicks.try_recv().is_ok());
+        // Check results and turning off do not.
+        h.d.handle_request(Request::SetEnabled { enabled: false });
+        h.d.handle(Event::Input(Input::CheckFailed {
+            tunnel: tunnel(),
+            error: "timeout".into(),
+        }));
+        assert!(h.kicks.try_recv().is_err());
     }
 
     #[test]

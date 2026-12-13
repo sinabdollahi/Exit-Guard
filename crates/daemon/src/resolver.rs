@@ -30,7 +30,9 @@ pub fn spawn_resolver(
             }
         }
         match kick_rx.recv_timeout(Duration::from_secs(60)) {
-            Ok(()) | Err(RecvTimeoutError::Timeout) => {}
+            // Several kicks while resolving need only one more pass.
+            Ok(()) => while kick_rx.try_recv().is_ok() {},
+            Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => thread::sleep(Duration::from_secs(60)),
         }
     });
