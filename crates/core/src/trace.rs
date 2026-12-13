@@ -45,15 +45,16 @@ mod tests {
     #[test]
     fn parses_real_body() {
         let t = parse_trace(include_str!("../tests/fixtures/trace_ok.txt")).unwrap();
-        assert_eq!(t.loc.len(), 2);
+        assert_eq!(t.ip, "203.0.113.7".parse::<IpAddr>().unwrap());
+        assert_eq!(t.loc, "GB");
     }
     #[test]
     fn crlf_ok() {
-        let t = parse_trace("fl=1\r\nip=203.0.113.199\r\nloc=GB\r\n").unwrap();
+        let t = parse_trace("fl=1\r\nip=203.0.113.7\r\nloc=GB\r\n").unwrap();
         assert_eq!(
             t,
             Trace {
-                ip: "203.0.113.199".parse().unwrap(),
+                ip: "203.0.113.7".parse().unwrap(),
                 loc: "GB".into()
             }
         );
