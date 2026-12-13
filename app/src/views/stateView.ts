@@ -6,6 +6,12 @@ export type Kind = "protected" | "blocked" | "off" | "checking";
 export type Tone = "green" | "red" | "orange" | "gray";
 export type Action = { type: "enable"; label: string } | { type: "allow"; code: string; label: string };
 
+/** Secondary line for the daemon's last_error. */
+export interface ErrorLine {
+  text: string;
+  tone: "red" | "orange";
+}
+
 export interface StateView {
   kind: Kind;
   tone: Tone;
@@ -15,6 +21,7 @@ export interface StateView {
   action: Action | null;
   /** Show the Exit IP / Tunnel / Last check row. */
   meta: boolean;
+  error: ErrorLine | null;
 }
 
 export interface Names {
@@ -52,7 +59,22 @@ function splitReason(reason: string, prefix: string): string | null {
   return reason.startsWith(prefix) ? reason.slice(prefix.length).trim() : null;
 }
 
+/** pf problems: the card's state may not match what pf enforces. */
+const PF_ERRORS = ["Firewall update failed", "pf was reset by another program"];
+
+/** The daemon's last_error as a line of its own, unless the reason already says it. */
+export function errorLine(ev: StatusEvent): ErrorLine | null {
+  if ("helper" in ev || !ev.last_error) return null;
+  const text = ev.last_error;
+  if (ev.reason?.endsWith(text)) return null;
+  return { text, tone: PF_ERRORS.some((p) => text.startsWith(p)) ? "red" : "orange" };
+}
+
 export function stateView(ev: StatusEvent, names: Names): StateView {
+  return { ...baseView(ev, names), error: errorLine(ev) };
+}
+
+function baseView(ev: StatusEvent, names: Names): Omit<StateView, "error"> {
   if ("helper" in ev) {
     return {
       kind: "blocked", tone: "red", title: "Helper error", sub: "The helper isn't answering",
@@ -104,16 +126,15 @@ export function stateView(ev: StatusEvent, names: Names): StateView {
   if (reason === "VPN does not route all traffic") {
     return { ...base, help: "Turn on your VPN's option to send all traffic through the VPN. Services stay blocked until then." };
   }
+  if (reason === "starting") {
+    return { ...base, kind: "checking", sub: "Starting…", help: "Services stay blocked until the first check passes." };
+  }
   if (reason.startsWith("Checking exit country")) {
     return { ...base, kind: "checking", help: "Services stay blocked until the check passes." };
   }
   const failed = splitReason(reason, "Country check failed:");
   if (failed !== null) {
     return { ...base, sub: "Country check failed", help: failed };
-  }
-  const fw = splitReason(reason, "Firewall update failed, retrying:");
-  if (fw !== null) {
-    return { ...base, sub: "Firewall update failed, retrying", help: fw };
   }
   return base;
 }

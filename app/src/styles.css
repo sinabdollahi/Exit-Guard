@@ -112,6 +112,8 @@ input { user-select: text; -webkit-user-select: text; }
 .st-text { flex: 1; min-width: 0; }
 .st-title { font: 600 17px/1.2 var(--font-display); letter-spacing: -.01em; }
 .st-sub { color: var(--label); opacity: .82; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-err { margin-top: 3px; font-size: 12px; font-weight: 500; color: var(--red); overflow-wrap: anywhere; }
+.st-err[data-tone="orange"] { color: var(--orange); }
 .swapable { transition: opacity .14s ease, transform .14s ease; }
 .swap { opacity: 0 !important; transform: translateY(3px); }
 .power {

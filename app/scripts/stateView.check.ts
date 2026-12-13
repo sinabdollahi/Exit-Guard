@@ -36,7 +36,22 @@ eq("split tunnel", stateView(status({ reason: "VPN does not route all traffic" }
 eq("checking", pick(stateView(status({ reason: "Checking exit country…" }), names)), ["checking", "orange", "Blocked", "Checking exit country…"]);
 eq("check failed", pick(stateView(status({ reason: "Country check failed: timeout" }), names)), ["blocked", "orange", "Blocked", "Country check failed"]);
 eq("check failed help", stateView(status({ reason: "Country check failed: timeout" }), names).help, "timeout");
-eq("firewall retry", stateView(status({ reason: "Firewall update failed, retrying: pfctl exit 1" }), names).tone, "orange");
+// last_error is shown as its own line; pf problems in red, others in orange.
+const fwErr = "Firewall update failed, retrying: pfctl exit 1";
+eq("firewall error while protected", stateView(status({ state: "allowed", loc: "GB", last_error: fwErr }), names).error,
+  { text: fwErr, tone: "red" });
+eq("firewall error while blocked", stateView(status({ reason: "No VPN connected", last_error: fwErr }), names).error,
+  { text: fwErr, tone: "red" });
+eq("firewall error while off", stateView(status({ state: "disabled", last_error: fwErr }, false), names).error,
+  { text: fwErr, tone: "red" });
+eq("pf reset", stateView(status({ state: "allowed", loc: "GB", last_error: "pf was reset by another program" }), names).error,
+  { text: "pf was reset by another program", tone: "red" });
+eq("other error is orange", stateView(status({ reason: "No VPN connected", last_error: "Settings file was unreadable" }), names).error,
+  { text: "Settings file was unreadable", tone: "orange" });
+eq("check error not repeated", stateView(status({ reason: "Country check failed: timeout", last_error: "timeout" }), names).error, null);
+eq("no error", stateView(status({ reason: "No VPN connected" }), names).error, null);
+eq("helper error has no error line", stateView({ helper: "error" }, names).error, null);
+eq("starting", pick(stateView(status({ reason: "starting" }), names)), ["checking", "orange", "Blocked", "Starting…"]);
 const bad = stateView(status({ reason: "Exit country DE is not allowed" }), names);
 eq("not allowed", pick(bad), ["blocked", "red", "Blocked", "Exit country DE is not allowed"]);
 eq("not allowed action", bad.action, { type: "allow", code: "DE", label: "Allow Germany" });

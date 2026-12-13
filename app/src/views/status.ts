@@ -15,6 +15,7 @@ const SKELETON = `
     <div class="st-text">
       <div class="st-title swapable" id="stTitle"></div>
       <div class="st-sub swapable" id="stSub"></div>
+      <div class="st-err" id="stErr" role="alert" hidden></div>
     </div>
     <button class="power" id="power">${icon("i-power")}</button>
   </div>
@@ -68,6 +69,10 @@ export function render(root: HTMLElement, ev: StatusEvent, data: Data): void {
   $("#stGlyph", root).dataset.kind = v.kind;
   swapText($("#stTitle", root), v.title);
   swapText($("#stSub", root), v.sub);
+  const err = $("#stErr", root);
+  err.hidden = v.error === null;
+  err.textContent = v.error?.text ?? "";
+  err.dataset.tone = v.error?.tone ?? "";
 
   $("#metaWrap", root).classList.toggle("show", v.meta);
   if (!("helper" in ev)) {

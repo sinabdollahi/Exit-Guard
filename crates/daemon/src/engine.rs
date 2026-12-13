@@ -6,6 +6,8 @@ use exitguard_core::{
 use ipnet::IpNet;
 const FW_ERR: &str = "Firewall update failed, retrying: ";
 const PF_RESET: &str = "pf was reset by another program";
+/// How long "pf was reset by another program" stays in status.
+const RESET_SHOWN_S: u64 = 60;
 /// Watchdog ticks per full check cycle (see `ensure_anchor`).
 pub const WATCH_CYCLE: u64 = 6;
 
@@ -16,7 +18,12 @@ pub struct Engine<P: Pf> {
     pub store: IpStore,
     pub config: Config,
     pub last_check_unix: Option<u64>,
-    pub last_error: Option<String>,
+    /// Pending pf failure (FW_ERR prefix); only a successful re-apply clears it.
+    fw_error: Option<String>,
+    /// When the watchdog last found pf reset by another program.
+    reset_at: Option<u64>,
+    /// Last country check error; cleared by a successful check.
+    check_error: Option<String>,
     /// Line errors from the last custom-list update, shown in status.
     pub custom_errors: Vec<(usize, String)>,
     pf: P,
@@ -65,7 +72,9 @@ impl<P: Pf> Engine<P> {
             store,
             config,
             last_check_unix: None,
-            last_error: None,
+            fw_error: None,
+            reset_at: None,
+            check_error: None,
             custom_errors: vec![],
             pf,
             pf_conf: pf_conf.to_string(),
@@ -125,7 +134,7 @@ impl<P: Pf> Engine<P> {
         if let Err(e) = r {
             eprintln!("exitguardd: {what}: {e}");
             self.dirty = true;
-            self.last_error = Some(format!("{FW_ERR}{e}"));
+            self.fw_error = Some(format!("{FW_ERR}{e}"));
         }
     }
 
@@ -135,11 +144,11 @@ impl<P: Pf> Engine<P> {
             Input::Countries(c) => self.config.countries = c.clone(),
             Input::CheckOk { .. } => {
                 self.last_check_unix = Some(unix_now());
-                self.last_error = None;
+                self.check_error = None;
             }
             Input::CheckFailed { error, .. } => {
                 self.last_check_unix = Some(unix_now());
-                self.last_error = Some(error.clone());
+                self.check_error = Some(error.clone());
             }
             Input::Tunnel(_) => {}
         }
@@ -207,6 +216,19 @@ impl<P: Pf> Engine<P> {
         self.ips_changed();
     }
 
+    /// The error shown in status, most important first: a pending pf
+    /// failure, a recent pf reset by another program, then the last check
+    /// error.
+    fn last_error(&self) -> Option<String> {
+        let recent_reset = self
+            .reset_at
+            .is_some_and(|t| unix_now().saturating_sub(t) < RESET_SHOWN_S);
+        self.fw_error
+            .clone()
+            .or_else(|| recent_reset.then(|| PF_RESET.to_string()))
+            .or_else(|| self.check_error.clone())
+    }
+
     pub fn status(&self) -> Status {
         let (state, reason, ifname, exit_ip, loc) = match self.machine.guard() {
             Guard::Disabled => ("disabled", None, None, None, None),
@@ -227,7 +249,7 @@ impl<P: Pf> Engine<P> {
             exit_ip,
             loc,
             last_check_unix: self.last_check_unix,
-            last_error: self.last_error.clone(),
+            last_error: self.last_error(),
             ip_counts: self.store.counts(),
             config: self.config.clone(),
             custom_errors: self.custom_errors.clone(),
@@ -303,16 +325,11 @@ impl<P: Pf> Engine<P> {
                 self.pending_kill = true;
             }
         }
+        if reset {
+            self.reset_at = Some(unix_now());
+        }
         if !self.dirty {
-            if reset {
-                self.last_error = Some(PF_RESET.to_string());
-            } else if self
-                .last_error
-                .as_deref()
-                .is_some_and(|e| e.starts_with(FW_ERR))
-            {
-                self.last_error = None;
-            }
+            self.fw_error = None;
             if self.pending_kill {
                 self.pending_kill = false;
                 self.kill_all();
@@ -638,6 +655,34 @@ mod tests {
         e.pf_mut().calls.clear();
         assert!(!e.ensure_anchor());
         assert!(e.pf().calls.is_empty());
+    }
+
+    #[test]
+    fn check_ok_does_not_hide_pending_firewall_error() {
+        let mut e = allowed_engine();
+        e.pf_mut().referenced = true;
+        e.pf_mut().fail_on = vec!["table:eg_v4".into()];
+        e.store.insert("chatgpt", "192.0.2.5".parse().unwrap(), 2);
+        e.ips_changed();
+        e.input(Input::CheckOk {
+            tunnel: tunnel(),
+            trace: Trace {
+                ip: "203.0.113.9".parse().unwrap(),
+                loc: "GB".into(),
+            },
+        });
+        let err = e.status().last_error.unwrap();
+        assert!(err.starts_with("Firewall update failed, retrying"), "{err}");
+        // A check failure does not replace it either.
+        e.input(Input::CheckFailed {
+            tunnel: tunnel(),
+            error: "timeout".into(),
+        });
+        let err = e.status().last_error.unwrap();
+        assert!(err.starts_with("Firewall update failed, retrying"), "{err}");
+        // Only a successful re-apply clears it; the check error then shows.
+        assert!(e.ensure_anchor());
+        assert_eq!(e.status().last_error.as_deref(), Some("timeout"));
     }
 
     #[test]
