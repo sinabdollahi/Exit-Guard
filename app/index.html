@@ -1,12 +1,171 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Exit Guard</title>
-  </head>
-  <body>
-    <pre id="out">waiting for status…</pre>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="light dark" />
+<title>Exit Guard</title>
+<link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+
+<!-- Shared SVG symbols (ported from the approved mockup) -->
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="ig-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d8bff"/><stop offset=".55" stop-color="#1f5fe0"/><stop offset="1" stop-color="#1238a8"/>
+    </linearGradient>
+    <radialGradient id="ig-glow" cx=".5" cy=".22" r=".75">
+      <stop offset="0" stop-color="#9fd0ff" stop-opacity=".55"/><stop offset="1" stop-color="#9fd0ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ig-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ig-shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7e2f4"/>
+    </linearGradient>
+    <linearGradient id="ig-shield-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#a9bcdf"/>
+    </linearGradient>
+    <linearGradient id="ig-globe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f7af5"/><stop offset="1" stop-color="#1647b8"/>
+    </linearGradient>
+    <clipPath id="ig-clip"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <clipPath id="ig-globe-clip"><circle cx="512" cy="522" r="136"/></clipPath>
+    <filter id="ig-drop" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".28"/>
+    </filter>
+    <filter id="ig-shield-shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#04154f" flood-opacity=".5"/>
+    </filter>
+    <symbol id="appicon" viewBox="0 0 1024 1024">
+      <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ig-bg)" filter="url(#ig-drop)"/>
+      <g clip-path="url(#ig-clip)">
+        <rect x="100" y="100" width="824" height="824" fill="url(#ig-glow)"/>
+        <g fill="none" stroke="#fff" stroke-opacity=".11" stroke-width="5">
+          <circle cx="512" cy="540" r="380"/><ellipse cx="512" cy="540" rx="380" ry="130"/><ellipse cx="512" cy="540" rx="150" ry="380"/>
+        </g>
+        <rect x="100" y="100" width="824" height="412" fill="url(#ig-sheen)"/>
+      </g>
+      <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="4"/>
+      <g filter="url(#ig-shield-shadow)">
+        <path d="M512 226 C585 276 652 296 736 300 V516 C736 662 642 764 512 816 C382 764 288 662 288 516 V300 C372 296 439 276 512 226 Z" fill="url(#ig-shield-edge)"/>
+        <path d="M512 248 C579 293 640 312 716 316 V516 C716 648 632 742 512 792 C392 742 308 648 308 516 V316 C384 312 445 293 512 248 Z" fill="url(#ig-shield)"/>
+      </g>
+      <circle cx="512" cy="522" r="136" fill="url(#ig-globe)"/>
+      <g clip-path="url(#ig-globe-clip)" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="13">
+        <ellipse cx="512" cy="522" rx="58" ry="136"/><line x1="376" y1="522" x2="648" y2="522"/>
+        <path d="M384 460 C440 478 584 478 640 460"/><path d="M384 584 C440 566 584 566 640 584"/>
+      </g>
+      <circle cx="512" cy="522" r="136" fill="none" stroke="#0e3591" stroke-opacity=".35" stroke-width="4"/>
+      <ellipse cx="470" cy="452" rx="70" ry="34" fill="#fff" fill-opacity=".16" transform="rotate(-24 470 452)"/>
+    </symbol>
+
+    <mask id="m-check" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M8.4 12.1 L10.9 14.6 L15.8 9.5" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+    <mask id="m-excl" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M12 7.6 V12.6" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="12" cy="15.9" r="1.35" fill="#000"/>
+    </mask>
+    <symbol id="tray-protected" viewBox="0 0 24 24">
+      <path d="M12 2.6 C14.6 4.4 17 5.2 19.6 5.4 V11.4 C19.6 16 16.5 19.6 12 21.4 C7.5 19.6 4.4 16 4.4 11.4 V5.4 C7 5.2 9.4 4.4 12 2.6 Z" fill="currentColor" mask="url(#m-check)"/>
+    </symbol>
+    <symbol id="tray-blocked" viewBox="0 0 24 24">
+      <path d="M12 2.6 C14.6 4.4 17 5.2 19.6 5.4 V11.4 C19.6 16 16.5 19.6 12 21.4 C7.5 19.6 4.4 16 4.4 11.4 V5.4 C7 5.2 9.4 4.4 12 2.6 Z" fill="currentColor" mask="url(#m-excl)"/>
+    </symbol>
+    <symbol id="tray-off" viewBox="0 0 24 24">
+      <path d="M12 3.5 C14.4 5.1 16.7 5.9 18.8 6.1 V11.4 C18.8 15.5 16 18.7 12 20.4 C8 18.7 5.2 15.5 5.2 11.4 V6.1 C7.3 5.9 9.6 5.1 12 3.5 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+
+    <!-- Service marks: original geometric marks, not third-party logos -->
+    <symbol id="mk-chatgpt" viewBox="0 0 24 24"><path d="M12 3.6 l7.2 4.2 v8.4 L12 20.4 l-7.2-4.2 V7.8 z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></symbol>
+    <symbol id="mk-claude" viewBox="0 0 24 24"><path d="M17.2 7.4 A6.6 6.6 0 1 0 17.2 16.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="17.6" cy="12" r="1.9" fill="currentColor"/></symbol>
+    <symbol id="mk-gemini" viewBox="0 0 24 24"><circle cx="9.3" cy="12" r="5.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="14.7" cy="12" r="5.2" fill="none" stroke="currentColor" stroke-width="1.9"/></symbol>
+    <symbol id="mk-copilot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.6 8.4 L13.2 13.2 L8.4 15.6 L10.8 10.8 Z" fill="currentColor"/></symbol>
+    <symbol id="mk-perplexity" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="5.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 14.8 L19.2 19.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="mk-grok" viewBox="0 0 24 24"><path d="M13.4 3.4 L6.2 13.4 H11.2 L10.4 20.6 L17.8 10.2 H12.6 Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></symbol>
+    <symbol id="mk-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><ellipse cx="12" cy="12" rx="3.4" ry="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 12 H20" stroke="currentColor" stroke-width="1.5"/></symbol>
+
+    <!-- UI glyphs -->
+    <symbol id="i-power" viewBox="0 0 16 16"><path d="M8 1.8 V7.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4.6 3.9 A5.4 5.4 0 1 0 11.4 3.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 7 12"><path d="M1 1 L6 6 L1 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 7 12"><path d="M6 1 L1 6 L6 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 8 8"><path d="M1 1 L7 7 M7 1 L1 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.2" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 5.3 V8.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="6" cy="3.6" r=".75" fill="currentColor"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 12 12"><path d="M6 1.2 L11.2 10.4 H.8 Z" fill="currentColor"/><path d="M6 4.6 V7.2" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><circle cx="6" cy="8.7" r=".7" fill="#fff"/></symbol>
+    <symbol id="i-search" viewBox="0 0 14 14"><circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.3 9.3 L12.6 12.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 16 16"><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4.5 H14 M2 11.5 H14"/></g><circle cx="5.5" cy="4.5" r="2" fill="var(--material-solid)" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="11.5" r="2" fill="var(--material-solid)" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 18 18"><rect x="3.5" y="8" width="11" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 8 V5.8 a3 3 0 0 1 6 0 V8" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="panel" id="pop" role="dialog" aria-label="Exit Guard">
+  <!-- Helper missing: replaces the whole panel -->
+  <div class="missing" id="missing" hidden>
+    <div class="center">
+      <svg class="helper-art" viewBox="0 0 96 96" aria-hidden="true">
+        <circle cx="48" cy="48" r="44" fill="currentColor" opacity=".12"/>
+        <g transform="translate(18 16) scale(2.5)"><use href="#tray-off" width="24" height="24"/></g>
+        <g transform="translate(38 42)"><use href="#i-lock" width="20" height="20"/></g>
+      </svg>
+      <h3>Helper not running</h3>
+      <p class="body">The background helper that applies the firewall rules isn't running, so your settings can't be shown or changed.</p>
+      <button class="btn-push btn-lg" id="reinstall" disabled title="Not available yet">Reinstall</button>
+    </div>
+    <div class="footer">
+      <span></span>
+      <button class="foot-btn" data-quit>Quit <kbd>⌘Q</kbd></button>
+    </div>
+  </div>
+
+  <div class="views" id="views" hidden>
+    <!-- main -->
+    <div class="view main" id="vMain">
+      <div id="statusRoot"></div>
+      <div class="scroll" id="mainScroll">
+        <div class="group-label" id="lblSvc">Services</div>
+        <div class="group" id="svcList" role="list" aria-labelledby="lblSvc"></div>
+        <div class="group-label" id="lblCountries">Allowed countries</div>
+        <div class="chips" id="chips" aria-labelledby="lblCountries"></div>
+      </div>
+      <div class="footer">
+        <button class="foot-btn" id="openSettings"><svg><use href="#i-sliders"/></svg>Settings</button>
+        <button class="foot-btn" data-quit>Quit <kbd>⌘Q</kbd></button>
+      </div>
+    </div>
+
+    <!-- custom domains -->
+    <div class="view sub" id="vDomains" aria-label="Custom domains" inert>
+      <div class="sub-head">
+        <button class="back" data-back><svg><use href="#i-back"/></svg>Back</button>
+        <div class="title">Custom domains</div>
+        <button class="btn-push save" id="dsave">Save</button>
+      </div>
+      <div class="sub-body" id="domainsRoot"></div>
+    </div>
+
+    <!-- add country -->
+    <div class="view sub" id="vAdd" aria-label="Add country" inert>
+      <div class="sub-head">
+        <button class="back" data-back><svg><use href="#i-back"/></svg>Back</button>
+        <div class="title">Add country</div><span></span>
+      </div>
+      <div class="sub-body">
+        <div class="search"><svg><use href="#i-search"/></svg><input class="field" id="csearch" placeholder="Search by name or code" aria-label="Search countries" autocomplete="off" spellcheck="false"></div>
+        <div id="clistWrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- settings sheet -->
+  <div class="dim" id="dim"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-label="Settings" aria-hidden="true" inert></div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
 </html>

@@ -720,6 +720,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-positioner",
+ "tokio",
 ]
 
 [[package]]

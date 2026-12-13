@@ -2,12 +2,14 @@ mod client;
 mod commands;
 mod tray;
 
+use std::time::Duration;
 use tauri::{Emitter, Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_positioner::init())
+        .manage(tray::LastHide::default())
         .invoke_handler(tauri::generate_handler![
             commands::status,
             commands::presets,
@@ -15,7 +17,9 @@ pub fn run() {
             commands::set_enabled,
             commands::set_services,
             commands::set_custom,
+            commands::validate_custom,
             commands::set_countries,
+            commands::quit,
         ])
         .setup(|app| {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -32,13 +36,14 @@ pub fn run() {
                     if let Some(w) = handle.get_webview_window("main") {
                         let _ = w.emit("status", payload);
                     }
-                    tokio_sleep().await;
+                    tokio::time::sleep(Duration::from_secs(1)).await;
                 }
             });
             Ok(())
         })
         .on_window_event(|window, event| {
             if let WindowEvent::Focused(false) = event {
+                window.state::<tray::LastHide>().mark();
                 let _ = window.hide();
             }
         })
@@ -54,10 +59,7 @@ async fn poll() -> (serde_json::Value, String) {
             (serde_json::to_value(&s).unwrap_or_default(), state)
         }
         Ok(Err(e)) if e == "helper_not_running" => (serde_json::json!({ "helper": "missing" }), "disabled".into()),
-        _ => (serde_json::json!({ "helper": "error" }), "disabled".into()),
+        // Helper exists but did not answer properly: we can't vouch for protection.
+        _ => (serde_json::json!({ "helper": "error" }), "blocked".into()),
     }
-}
-
-async fn tokio_sleep() {
-    let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(std::time::Duration::from_secs(1))).await;
 }

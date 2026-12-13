@@ -56,7 +56,18 @@ pub async fn set_custom(lines: String) -> Result<Vec<(usize, String)>, String> {
     Ok(Vec::new())
 }
 
+/// Parse-only check used while editing; never talks to the helper.
+#[tauri::command]
+pub fn validate_custom(lines: String) -> Vec<(usize, String)> {
+    parse_custom_list(&lines).1
+}
+
 #[tauri::command]
 pub async fn set_countries(codes: Vec<String>) -> Result<(), String> {
     call_ok(Request::SetCountries { codes }).await
+}
+
+#[tauri::command]
+pub fn quit(app: tauri::AppHandle) {
+    app.exit(0);
 }

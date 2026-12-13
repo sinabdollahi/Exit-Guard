@@ -11,7 +11,7 @@
   },
   "app": {
     "macOSPrivateApi": true,
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       {
         "label": "main",
@@ -27,7 +27,7 @@
         "windowEffects": { "effects": ["popover"], "state": "active", "radius": 12 }
       }
     ],
-    "security": { "csp": null }
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" }
   },
   "bundle": {
     "active": true,
