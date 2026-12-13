@@ -67,15 +67,43 @@ fn valid_host(s: &str) -> bool {
         })
 }
 
+/// Rejects addresses that would cut the Mac off from itself or from
+/// everything (including the VPN) while Blocked: loopback, link-local,
+/// unspecified, multicast, and ranges wider than /8 (IPv4) or /16 (IPv6).
+fn check_range(net: IpNet, s: &str) -> Result<(), String> {
+    let addr = net.network();
+    let special = match addr {
+        IpAddr::V4(a) => {
+            a.is_loopback() || a.is_link_local() || a.is_unspecified() || a.is_multicast()
+        }
+        IpAddr::V6(a) => {
+            a.is_loopback()
+                || a.is_unspecified()
+                || a.is_multicast()
+                || (a.segments()[0] & 0xffc0) == 0xfe80
+        }
+    };
+    if special {
+        return Err(format!("local or special address not allowed: {s}"));
+    }
+    let min = if addr.is_ipv4() { 8 } else { 16 };
+    if net.prefix_len() < min {
+        return Err(format!("range too wide (shortest prefix is /{min}): {s}"));
+    }
+    Ok(())
+}
+
 fn parse_line(s: &str) -> Result<CustomEntry, String> {
     if let Ok(ip) = s.parse::<IpAddr>() {
+        check_range(IpNet::from(ip), s)?;
         return Ok(CustomEntry::Ip(ip));
     }
     if s.contains('/') {
-        return s
+        let net = s
             .parse::<IpNet>()
-            .map(CustomEntry::Net)
-            .map_err(|_| format!("invalid CIDR or hostname: {s}"));
+            .map_err(|_| format!("invalid CIDR or hostname: {s}"))?;
+        check_range(net.trunc(), s)?;
+        return Ok(CustomEntry::Net(net));
     }
     if s.chars().all(|c| c.is_ascii_digit() || c == '.') {
         return Err(format!("invalid IP address: {s}"));
@@ -131,6 +159,29 @@ mod tests {
         );
         assert_eq!(ok, vec![CustomEntry::Host("claude.ai".into())]);
         assert_eq!(err.iter().map(|e| e.0).collect::<Vec<_>>(), vec![3, 4, 5]);
+    }
+
+    #[test]
+    fn custom_rejects_ranges_that_would_lock_the_mac_out() {
+        let bad = [
+            "0.0.0.0/0",
+            "192.0.0.0/7",
+            "::/0",
+            "2001::/15",
+            "127.0.0.1",
+            "127.0.0.0/8",
+            "::1",
+            "169.254.1.1",
+            "fe80::1",
+            "0.0.0.0",
+            "224.0.0.1",
+        ];
+        let (ok, err) = parse_custom_list(&bad.join("\n"));
+        assert!(ok.is_empty(), "{ok:?}");
+        assert_eq!(err.len(), bad.len());
+        let (ok, err) = parse_custom_list("10.0.0.0/8\n2001:db8::/16\n192.0.2.1\n");
+        assert!(err.is_empty(), "{err:?}");
+        assert_eq!(ok.len(), 3);
     }
 
     #[test]
