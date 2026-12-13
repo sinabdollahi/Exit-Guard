@@ -7,5 +7,6 @@ pub enum Event {
     Resolved { service: String, ips: Vec<IpAddr> },
     AnchorTick,
     Request(Request, Sender<Response>),
+    #[allow(dead_code)]
     CheckNow,
 }

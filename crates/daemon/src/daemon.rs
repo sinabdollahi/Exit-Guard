@@ -1,0 +1,549 @@
+use crate::checker::CheckJob;
+use crate::engine::Engine;
+use crate::event::Event;
+use crate::paths::Paths;
+use crate::pf::Pf;
+use exitguard_core::{parse_custom_list, preset, CustomEntry, Input, Request, Response};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::net::IpAddr;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::Path;
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+
+pub type HostList = Arc<Mutex<Vec<(String, Vec<String>)>>>;
+
+pub struct Daemon<P: Pf> {
+    pub engine: Engine<P>,
+    pub paths: Paths,
+    pub hosts: HostList,
+    check_tx: Sender<CheckJob>,
+    kick: Sender<()>,
+    clock: Box<dyn Fn() -> u64>,
+    uninstall_hook: Box<dyn FnMut(&Paths)>,
+    token: Option<String>,
+    last_dispatch: Option<u64>,
+}
+
+/// Writes `data` to a temp file next to `path` (same directory, created with
+/// `create_new` at 0600), sets `mode`, fsyncs and renames over `path`.
+pub fn write_atomic(path: &Path, data: &[u8], mode: u32) -> std::io::Result<()> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| std::io::Error::other("no file name"))?;
+    let mut tmp_name = std::ffi::OsString::from(".");
+    tmp_name.push(name);
+    tmp_name.push(".tmp");
+    let tmp = path.with_file_name(tmp_name);
+    let _ = fs::remove_file(&tmp); // stale leftover from a crash
+    let result = (|| {
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&tmp)?;
+        f.write_all(data)?;
+        f.set_permissions(fs::Permissions::from_mode(mode))?;
+        f.sync_all()?;
+        fs::rename(&tmp, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
+
+fn valid_country(c: &str) -> bool {
+    c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase())
+}
+
+impl<P: Pf> Daemon<P> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        engine: Engine<P>,
+        paths: Paths,
+        check_tx: Sender<CheckJob>,
+        hosts: HostList,
+        kick: Sender<()>,
+        clock: Box<dyn Fn() -> u64>,
+        uninstall_hook: Box<dyn FnMut(&Paths)>,
+        token: Option<String>,
+    ) -> Self {
+        let d = Daemon {
+            engine,
+            paths,
+            hosts,
+            check_tx,
+            kick,
+            clock,
+            uninstall_hook,
+            token,
+            last_dispatch: None,
+        };
+        d.rebuild_hosts();
+        d
+    }
+
+    pub fn handle(&mut self, ev: Event) {
+        match ev {
+            Event::Input(i) => self.apply(i),
+            Event::Resolved { service, ips } => self.resolved(&service, ips),
+            Event::AnchorTick => self.tick(),
+            Event::CheckNow => self.dispatch_check(),
+            Event::Request(req, reply) => {
+                let _ = reply.send(self.handle_request(req));
+            }
+        }
+    }
+
+    fn apply(&mut self, i: Input) {
+        if self.engine.input(i).check_now {
+            self.dispatch_check();
+        }
+    }
+
+    /// Sends a check job with a snapshot of the current Full tunnel, if any.
+    fn dispatch_check(&mut self) {
+        let Some(tunnel) = self.engine.machine.tunnel().cloned() else {
+            return;
+        };
+        self.last_dispatch = Some((self.clock)());
+        let _ = self.check_tx.send(CheckJob { tunnel });
+    }
+
+    fn tick(&mut self) {
+        self.engine.ensure_anchor();
+        if self.engine.machine.tunnel().is_none() {
+            return;
+        }
+        let now = (self.clock)();
+        let due = self
+            .last_dispatch
+            .is_none_or(|t| now.saturating_sub(t) >= self.engine.config.check_interval_s);
+        if due {
+            self.dispatch_check();
+        }
+    }
+
+    fn resolved(&mut self, service: &str, ips: Vec<IpAddr>) {
+        let now = (self.clock)();
+        let mut any_new = false;
+        for ip in ips {
+            any_new |= self.engine.store.insert(service, ip, now);
+        }
+        if any_new {
+            self.engine.ips_changed();
+            if let Err(e) = self.save_ips() {
+                eprintln!("exitguardd: persist ips: {e}");
+            }
+        }
+    }
+
+    fn save_ips(&self) -> Result<(), String> {
+        let json = serde_json::to_vec(&self.engine.store).map_err(|e| e.to_string())?;
+        write_atomic(&self.paths.ips, &json, 0o644).map_err(|e| e.to_string())
+    }
+
+    fn save_config(&self) -> Result<(), String> {
+        let json = serde_json::to_vec_pretty(&self.engine.config).map_err(|e| e.to_string())?;
+        write_atomic(&self.paths.config, &json, 0o644).map_err(|e| e.to_string())
+    }
+
+    /// Resolver host list: preset hosts for selected services plus custom hosts.
+    fn rebuild_hosts(&self) {
+        let mut list: Vec<(String, Vec<String>)> = self
+            .engine
+            .config
+            .services
+            .iter()
+            .filter_map(|id| preset(id))
+            .map(|p| {
+                (
+                    p.id.to_string(),
+                    p.hosts.iter().map(|h| h.to_string()).collect(),
+                )
+            })
+            .collect();
+        let custom: Vec<String> = self
+            .engine
+            .config
+            .custom
+            .iter()
+            .filter_map(|e| match e {
+                CustomEntry::Host(h) => Some(h.clone()),
+                _ => None,
+            })
+            .collect();
+        list.push(("custom".to_string(), custom));
+        if let Ok(mut g) = self.hosts.lock() {
+            *g = list;
+        }
+        let _ = self.kick.send(());
+    }
+
+    fn persisted(&self) -> Response {
+        match self.save_config() {
+            Ok(()) => Response::Ok,
+            Err(e) => {
+                eprintln!("exitguardd: persist config: {e}");
+                Response::Error {
+                    message: format!("could not save config: {e}"),
+                }
+            }
+        }
+    }
+
+    pub fn handle_request(&mut self, req: Request) -> Response {
+        match req {
+            Request::Status => Response::Status(self.engine.status()),
+            Request::SetEnabled { enabled } => {
+                self.apply(Input::SetEnabled(enabled));
+                self.persisted()
+            }
+            Request::SetCountries { codes } => {
+                if let Some(bad) = codes.iter().find(|c| !valid_country(c)) {
+                    return Response::Error {
+                        message: format!("invalid country code: {bad:?}"),
+                    };
+                }
+                self.apply(Input::Countries(codes));
+                self.persisted()
+            }
+            Request::SetServices { ids } => {
+                if let Some(bad) = ids.iter().find(|i| preset(i).is_none()) {
+                    return Response::Error {
+                        message: format!("unknown service: {bad:?}"),
+                    };
+                }
+                self.engine.set_services(ids);
+                self.rebuild_hosts();
+                self.persisted()
+            }
+            Request::SetCustom { lines } => {
+                let (entries, errors) = parse_custom_list(&lines);
+                self.engine.custom_errors = errors;
+                self.engine.set_custom(entries);
+                self.rebuild_hosts();
+                self.persisted()
+            }
+            Request::Uninstall => {
+                self.engine.uninstall(self.token.as_deref());
+                self.token = None;
+                (self.uninstall_hook)(&self.paths);
+                Response::Ok
+            }
+        }
+    }
+}
+
+/// Reads a JSON file; `None` (logged) if missing or corrupt.
+pub fn load_json<T: serde::de::DeserializeOwned>(path: &Path, what: &str) -> Option<T> {
+    match fs::read(path) {
+        Ok(b) => match serde_json::from_slice(&b) {
+            Ok(v) => Some(v),
+            Err(e) => {
+                eprintln!("exitguardd: {what} corrupt, using default: {e}");
+                None
+            }
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => {
+            eprintln!("exitguardd: {what} unreadable, using default: {e}");
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pf::FakePf;
+    use exitguard_core::{Config, IpStore, Trace, Tunnel, TunnelDetect};
+    use std::cell::Cell;
+    use std::path::PathBuf;
+    use std::rc::Rc;
+    use std::sync::mpsc::{channel, Receiver};
+
+    struct H {
+        d: Daemon<FakePf>,
+        jobs: Receiver<CheckJob>,
+        now: Rc<Cell<u64>>,
+        dir: PathBuf,
+        removed: Rc<Cell<bool>>,
+    }
+
+    impl Drop for H {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    fn tunnel() -> Tunnel {
+        Tunnel {
+            ifname: "utun5".into(),
+            local_ip: "10.0.0.2".parse().unwrap(),
+            server_ip: None,
+        }
+    }
+
+    fn harness(enabled: bool) -> H {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "eg-test-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let paths = Paths {
+            dir: dir.clone(),
+            config: dir.join("config.json"),
+            ips: dir.join("ips.json"),
+            token: dir.join("pf.token"),
+            socket: dir.join("sock"),
+            daemon: dir.join("bin"),
+            plist: dir.join("plist"),
+        };
+        let config = Config {
+            enabled,
+            services: vec!["chatgpt".into()],
+            countries: vec!["GB".into()],
+            ..Default::default()
+        };
+        let engine = Engine::start(FakePf::default(), config, IpStore::default(), 1, "").unwrap();
+        let (jtx, jobs) = channel();
+        let (ktx, _krx) = channel();
+        let now = Rc::new(Cell::new(100));
+        let n2 = now.clone();
+        let removed = Rc::new(Cell::new(false));
+        let r2 = removed.clone();
+        let d = Daemon::new(
+            engine,
+            paths,
+            jtx,
+            Arc::new(Mutex::new(vec![])),
+            ktx,
+            Box::new(move || n2.get()),
+            Box::new(move |_| r2.set(true)),
+            Some("42".into()),
+        );
+        H {
+            d,
+            jobs,
+            now,
+            dir,
+            removed,
+        }
+    }
+
+    fn full(h: &mut H) {
+        h.d.handle(Event::Input(Input::Tunnel(TunnelDetect::Full(tunnel()))));
+    }
+
+    #[test]
+    fn status_round_trip() {
+        let mut h = harness(false);
+        match h.d.handle_request(Request::Status) {
+            Response::Status(s) => {
+                assert_eq!(s.state, "disabled");
+                assert_eq!(s.config.services, vec!["chatgpt".to_string()]);
+            }
+            r => panic!("{r:?}"),
+        }
+    }
+
+    #[test]
+    fn unknown_service_is_error_and_changes_nothing() {
+        let mut h = harness(false);
+        let r = h.d.handle_request(Request::SetServices {
+            ids: vec!["chatgpt".into(), "nope".into()],
+        });
+        assert!(matches!(r, Response::Error { .. }));
+        assert_eq!(h.d.engine.config.services, vec!["chatgpt".to_string()]);
+        assert_eq!(
+            h.d.handle_request(Request::SetServices { ids: vec![] }),
+            Response::Ok
+        );
+        assert!(h.d.engine.config.services.is_empty());
+        assert!(h.dir.join("config.json").exists());
+    }
+
+    #[test]
+    fn set_services_rebuilds_resolver_hosts() {
+        let mut h = harness(false);
+        h.d.handle_request(Request::SetServices {
+            ids: vec!["chatgpt".into()],
+        });
+        let hosts = h.d.hosts.lock().unwrap().clone();
+        assert_eq!(hosts[0].0, "chatgpt");
+        assert!(hosts[0].1.contains(&"chatgpt.com".to_string()));
+        assert_eq!(hosts.last().unwrap().0, "custom");
+    }
+
+    #[test]
+    fn countries_are_validated() {
+        let mut h = harness(false);
+        for bad in ["gb", "GBR", "G", "G1", ""] {
+            let r = h.d.handle_request(Request::SetCountries {
+                codes: vec![bad.into()],
+            });
+            assert!(matches!(r, Response::Error { .. }), "{bad}");
+        }
+        assert_eq!(h.d.engine.config.countries, vec!["GB".to_string()]);
+        let r = h.d.handle_request(Request::SetCountries {
+            codes: vec!["US".into(), "DE".into()],
+        });
+        assert_eq!(r, Response::Ok);
+        assert_eq!(h.d.engine.config.countries, vec!["US", "DE"]);
+    }
+
+    #[test]
+    fn custom_entries_and_line_errors() {
+        let mut h = harness(false);
+        let r = h.d.handle_request(Request::SetCustom {
+            lines: "example.com\n1.2.3.4\n*.bad\n".into(),
+        });
+        assert_eq!(r, Response::Ok);
+        let Response::Status(s) = h.d.handle_request(Request::Status) else {
+            panic!()
+        };
+        assert_eq!(s.config.custom.len(), 2);
+        assert_eq!(s.custom_errors.len(), 1);
+        assert_eq!(s.custom_errors[0].0, 3);
+        let hosts = h.d.hosts.lock().unwrap().clone();
+        assert_eq!(
+            hosts.last().unwrap(),
+            &("custom".to_string(), vec!["example.com".to_string()])
+        );
+        let saved: Config =
+            serde_json::from_slice(&fs::read(h.dir.join("config.json")).unwrap()).unwrap();
+        assert_eq!(saved.custom.len(), 2);
+    }
+
+    #[test]
+    fn resolved_inserts_and_persists_only_when_new() {
+        let mut h = harness(false);
+        let ip: IpAddr = "104.18.32.47".parse().unwrap();
+        h.d.handle(Event::Resolved {
+            service: "chatgpt".into(),
+            ips: vec![],
+        });
+        assert!(!h.dir.join("ips.json").exists());
+        h.d.engine.pf_mut().calls.clear();
+        h.d.handle(Event::Resolved {
+            service: "chatgpt".into(),
+            ips: vec![ip],
+        });
+        let saved: IpStore =
+            serde_json::from_slice(&fs::read(h.dir.join("ips.json")).unwrap()).unwrap();
+        assert_eq!(saved.counts().get("chatgpt"), Some(&1));
+        assert!(h
+            .d
+            .engine
+            .pf()
+            .calls
+            .contains(&"table:eg_v4:104.18.32.47/32".to_string()));
+        // Same IP again: no table push.
+        h.d.engine.pf_mut().calls.clear();
+        h.d.handle(Event::Resolved {
+            service: "chatgpt".into(),
+            ips: vec![ip],
+        });
+        assert!(h.d.engine.pf().calls.is_empty());
+    }
+
+    #[test]
+    fn anchor_tick_without_full_tunnel_schedules_nothing() {
+        let mut h = harness(true);
+        h.now.set(1000);
+        h.d.handle(Event::AnchorTick);
+        assert!(h.jobs.try_recv().is_err());
+    }
+
+    #[test]
+    fn anchor_tick_schedules_check_after_interval() {
+        let mut h = harness(true);
+        full(&mut h); // check_now effect dispatches immediately at t=100
+        assert_eq!(h.jobs.try_recv().unwrap().tunnel, tunnel());
+        h.now.set(104);
+        h.d.handle(Event::AnchorTick);
+        assert!(h.jobs.try_recv().is_err());
+        h.now.set(105);
+        h.d.handle(Event::AnchorTick);
+        assert_eq!(h.jobs.try_recv().unwrap().tunnel, tunnel());
+        h.d.handle(Event::AnchorTick);
+        assert!(h.jobs.try_recv().is_err());
+    }
+
+    #[test]
+    fn anchor_tick_runs_watchdog() {
+        let mut h = harness(true);
+        h.d.engine.pf_mut().referenced = false;
+        h.d.engine.pf_mut().calls.clear();
+        h.d.handle(Event::AnchorTick);
+        assert_eq!(h.d.engine.pf().calls[0], "load_main");
+    }
+
+    #[test]
+    fn check_now_effect_carries_current_tunnel_and_result_flows_back() {
+        let mut h = harness(true);
+        full(&mut h);
+        let job = h.jobs.try_recv().unwrap();
+        assert_eq!(job.tunnel, tunnel());
+        assert!(h.jobs.try_recv().is_err());
+        h.d.handle(Event::Input(Input::CheckOk {
+            tunnel: job.tunnel,
+            trace: Trace {
+                ip: "203.0.113.9".parse().unwrap(),
+                loc: "GB".into(),
+            },
+        }));
+        assert_eq!(h.d.engine.status().state, "allowed");
+    }
+
+    #[test]
+    fn enabling_with_tunnel_dispatches_check() {
+        let mut h = harness(false);
+        full(&mut h);
+        assert!(h.jobs.try_recv().is_err());
+        h.d.handle_request(Request::SetEnabled { enabled: true });
+        assert_eq!(h.jobs.try_recv().unwrap().tunnel, tunnel());
+    }
+
+    #[test]
+    fn config_written_atomically_no_leftover_tmp() {
+        let mut h = harness(false);
+        h.d.handle_request(Request::SetEnabled { enabled: true });
+        let saved: Config =
+            serde_json::from_slice(&fs::read(h.dir.join("config.json")).unwrap()).unwrap();
+        assert!(saved.enabled);
+        let names: Vec<_> = fs::read_dir(&h.dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert!(names.iter().all(|n| !n.contains("tmp")), "{names:?}");
+    }
+
+    #[test]
+    fn write_atomic_replaces_existing_and_sets_mode() {
+        let h = harness(false);
+        let p = h.dir.join("x.json");
+        write_atomic(&p, b"one", 0o644).unwrap();
+        write_atomic(&p, b"two", 0o644).unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"two");
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(&p).unwrap().permissions().mode() & 0o777,
+            0o644
+        );
+    }
+
+    #[test]
+    fn uninstall_releases_token_and_runs_hook() {
+        let mut h = harness(true);
+        h.d.engine.pf_mut().calls.clear();
+        assert_eq!(h.d.handle_request(Request::Uninstall), Response::Ok);
+        assert!(h.d.engine.pf().calls.contains(&"release:42".to_string()));
+        assert!(h.removed.get());
+    }
+}

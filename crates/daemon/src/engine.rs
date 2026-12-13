@@ -14,6 +14,8 @@ pub struct Engine<P: Pf> {
     pub config: Config,
     pub last_check_unix: Option<u64>,
     pub last_error: Option<String>,
+    /// Line errors from the last custom-list update, shown in status.
+    pub custom_errors: Vec<(usize, String)>,
     pf: P,
     pf_conf: String,
     current: RuleSet,
@@ -55,6 +57,7 @@ impl<P: Pf> Engine<P> {
             config,
             last_check_unix: None,
             last_error: None,
+            custom_errors: vec![],
             pf,
             pf_conf: pf_conf.to_string(),
             current: rules,
@@ -66,6 +69,7 @@ impl<P: Pf> Engine<P> {
         Ok(e)
     }
 
+    #[cfg(test)]
     pub fn pf(&self) -> &P {
         &self.pf
     }
@@ -186,7 +190,7 @@ impl<P: Pf> Engine<P> {
             last_error: self.last_error.clone(),
             ip_counts: self.store.counts(),
             config: self.config.clone(),
-            custom_errors: vec![],
+            custom_errors: self.custom_errors.clone(),
         }
     }
 
