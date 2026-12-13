@@ -20,6 +20,7 @@ const LABEL: &str = "com.exitguard.daemon";
 const DAEMON_DST: &str = "/Library/PrivilegedHelperTools/com.exitguard.daemon";
 const PLIST_DST: &str = "/Library/LaunchDaemons/com.exitguard.daemon.plist";
 const SUPPORT_DIR: &str = "/Library/Application Support/ExitGuard";
+const LOG: &str = "/var/log/exitguard.log";
 
 /// Error text for a cancelled password prompt; the UI shows "… cancelled".
 pub const CANCELLED: &str = "cancelled";
@@ -28,6 +29,8 @@ pub const CANCELLED: &str = "cancelled";
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum HelperState {
     Missing,
+    /// Installed but not answering (timeout, busy): not a reason to set up again.
+    Unresponsive,
     Running { version: String },
     Outdated { version: String },
 }
@@ -102,6 +105,7 @@ pub fn helper_state_from(res: Result<Response, String>, app_version: &str) -> He
     match res {
         Ok(Response::Status(s)) if s.version == app_version => HelperState::Running { version: s.version },
         Ok(Response::Status(s)) => HelperState::Outdated { version: s.version },
+        Err(e) if e != "helper_not_running" => HelperState::Unresponsive,
         _ => HelperState::Missing,
     }
 }
@@ -128,12 +132,17 @@ pub fn install_script(daemon: &Path, plist: &Path) -> String {
     format!("{stop}; {}", steps.join(" && "))
 }
 
+/// Fallback when the helper does not answer: does what the helper's own
+/// uninstall does, including releasing its pf enable token.
 pub fn uninstall_script() -> String {
+    let support = Path::new(SUPPORT_DIR);
     format!(
         "launchctl bootout system/{LABEL} 2>/dev/null; pfctl -f /etc/pf.conf 2>/dev/null; \
-         rm -f {DAEMON_DST} {PLIST_DST} {sock} && rm -rf {support}",
+         t=$(cat {token} 2>/dev/null); [ -n \"$t\" ] && pfctl -X \"$t\" 2>/dev/null; \
+         rm -f {DAEMON_DST} {PLIST_DST} {sock} {LOG} && rm -rf {support}",
+        token = shell_quote(&support.join("pf.token")),
         sock = client::SOCKET_PATH,
-        support = shell_quote(Path::new(SUPPORT_DIR)),
+        support = shell_quote(support),
     )
 }
 
@@ -277,9 +286,13 @@ mod tests {
             "pfctl -f /etc/pf.conf",
             "rm -f /Library/PrivilegedHelperTools/com.exitguard.daemon /Library/LaunchDaemons/com.exitguard.daemon.plist /var/run/exitguard.sock",
             "rm -rf '/Library/Application Support/ExitGuard'",
+            "pfctl -X \"$t\"",
+            "exitguard.sock /var/log/exitguard.log && rm -rf",
         ] {
             assert!(s.contains(needle), "missing {needle:?} in {s}");
         }
+        // The token is released before the support dir (which holds it) goes.
+        assert!(s.find("pfctl -X").unwrap() < s.find("rm -rf").unwrap());
     }
 
     #[test]
@@ -308,6 +321,13 @@ mod tests {
             helper_state_from(Ok(status_with_version("0.1.0")), "0.1.0"),
             HelperState::Running { version: "0.1.0".into() }
         );
+    }
+
+    #[test]
+    fn unresponsive_when_helper_errors_or_times_out() {
+        for e in ["read from helper failed: timed out", "cannot connect to helper: busy"] {
+            assert_eq!(helper_state_from(Err(e.into()), "0.1.0"), HelperState::Unresponsive);
+        }
     }
 
     #[test]

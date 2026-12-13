@@ -66,7 +66,9 @@ export const validateCustom = (lines: string) => invoke<[number, string][]>("val
 export const setCountries = (codes: string[]) => invoke<void>("set_countries", { codes });
 export const quit = () => invoke<void>("quit");
 
-export type HelperState = { state: "missing" } | { state: "running" | "outdated"; version: string };
+export type HelperState =
+  | { state: "missing" | "unresponsive" }
+  | { state: "running" | "outdated"; version: string };
 /** Error value when the user dismisses the admin password prompt. */
 export const CANCELLED = "cancelled";
 export const helperState = () => invoke<HelperState>("helper_state");

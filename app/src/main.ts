@@ -118,6 +118,13 @@ async function decide(firstRun: boolean): Promise<void> {
     h = { state: "missing" };
   }
   if (h.state === "outdated") return showHelperPanel("update");
+  if (h.state === "unresponsive") {
+    // Installed but busy or hung: show the main view, where the poll
+    // reports the helper error, instead of restarting setup.
+    setMode("main");
+    renderAll();
+    return;
+  }
   if (h.state === "missing") {
     if (!firstRun) return showHelperPanel("missing");
     return startOnboarding(false);
