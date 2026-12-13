@@ -21,7 +21,7 @@ async fn call_ok(req: Request) -> Result<(), String> {
 #[tauri::command]
 pub async fn status() -> Result<Status, String> {
     match call(Request::Status).await? {
-        Response::Status(s) => Ok(s),
+        Response::Status(s) => Ok(*s),
         Response::Error { message } => Err(message),
         Response::Ok => Err("unexpected reply".into()),
     }

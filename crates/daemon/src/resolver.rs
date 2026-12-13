@@ -1,7 +1,7 @@
+use crate::daemon::HostList;
 use crate::event::Event;
 use std::net::{IpAddr, ToSocketAddrs};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -14,10 +14,7 @@ pub fn resolve_host(host: &str) -> Vec<IpAddr> {
 
 /// Resolves every (service, hosts) pair every 60 s and whenever `()` is sent
 /// on the returned channel; emits one `Event::Resolved` per service.
-pub fn spawn_resolver(
-    tx: Sender<Event>,
-    hosts: Arc<Mutex<Vec<(String, Vec<String>)>>>,
-) -> Sender<()> {
+pub fn spawn_resolver(tx: Sender<Event>, hosts: HostList) -> Sender<()> {
     let (kick_tx, kick_rx) = channel::<()>();
     thread::spawn(move || loop {
         let list = hosts.lock().map(|g| g.clone()).unwrap_or_default();

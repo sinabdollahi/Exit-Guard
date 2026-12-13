@@ -16,7 +16,8 @@ pub enum Request {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Response {
-    Status(Status),
+    // Boxed: Status is much larger than the other variants.
+    Status(Box<Status>),
     Ok,
     Error { message: String },
 }

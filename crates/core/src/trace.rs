@@ -74,8 +74,8 @@ mod tests {
         let a = vec!["GB".to_string()];
         assert!(loc_allowed("GB", &a));
         assert!(!loc_allowed("DE", &a));
-        assert!(!loc_allowed("T1", &vec!["T1".into()]));
-        assert!(!loc_allowed("XX", &vec!["XX".into()]));
-        assert!(!loc_allowed("GB", &vec![]));
+        assert!(!loc_allowed("T1", &["T1".into()]));
+        assert!(!loc_allowed("XX", &["XX".into()]));
+        assert!(!loc_allowed("GB", &[]));
     }
 }

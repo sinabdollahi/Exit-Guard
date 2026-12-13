@@ -230,7 +230,7 @@ impl<P: Pf> Daemon<P> {
             };
         }
         match req {
-            Request::Status => Response::Status(self.engine.status()),
+            Request::Status => Response::Status(Box::new(self.engine.status())),
             Request::SetEnabled { enabled } => {
                 self.apply(Input::SetEnabled(enabled));
                 self.persisted()

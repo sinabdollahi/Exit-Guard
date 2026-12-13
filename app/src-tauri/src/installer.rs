@@ -262,7 +262,7 @@ mod tests {
     use std::path::Path;
 
     fn status_with_version(v: &str) -> Response {
-        Response::Status(Status {
+        Response::Status(Box::new(Status {
             version: v.into(),
             state: "disabled".into(),
             reason: None,
@@ -274,7 +274,7 @@ mod tests {
             ip_counts: Default::default(),
             config: Config::default(),
             custom_errors: vec![],
-        })
+        }))
     }
 
     #[test]
