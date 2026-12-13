@@ -749,7 +749,7 @@ dependencies = [
 
 [[package]]
 name = "exitguard-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "exitguard-core",
  "serde",
@@ -763,7 +763,7 @@ dependencies = [
 
 [[package]]
 name = "exitguard-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ipnet",
  "serde",
@@ -772,7 +772,7 @@ dependencies = [
 
 [[package]]
 name = "exitguardd"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "exitguard-core",
  "ipnet",
