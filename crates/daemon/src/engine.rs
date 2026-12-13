@@ -4,6 +4,8 @@ use exitguard_core::{
     Status,
 };
 use ipnet::IpNet;
+const FW_ERR: &str = "Firewall update failed, retrying: ";
+
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct Engine<P: Pf> {
@@ -15,6 +17,10 @@ pub struct Engine<P: Pf> {
     pf: P,
     pf_conf: String,
     current: RuleSet,
+    /// pf may be out of sync with `current`/tables; the watchdog re-applies.
+    dirty: bool,
+    /// A state kill was skipped because rules failed to load.
+    pending_kill: bool,
 }
 
 fn log_err(what: &str, r: Result<(), String>) {
@@ -52,6 +58,8 @@ impl<P: Pf> Engine<P> {
             pf,
             pf_conf: pf_conf.to_string(),
             current: rules,
+            dirty: false,
+            pending_kill: false,
         };
         e.pf.load_main(&main_ruleset(pf_conf))?;
         e.load_rules()?;
@@ -92,6 +100,14 @@ impl<P: Pf> Engine<P> {
         }
     }
 
+    fn note(&mut self, what: &str, r: Result<(), String>) {
+        if let Err(e) = r {
+            eprintln!("exitguardd: {what}: {e}");
+            self.dirty = true;
+            self.last_error = Some(format!("{FW_ERR}{e}"));
+        }
+    }
+
     pub fn input(&mut self, i: Input) -> Effects {
         match &i {
             Input::SetEnabled(on) => self.config.enabled = *on,
@@ -110,16 +126,22 @@ impl<P: Pf> Engine<P> {
         // Rules and tables first, kills after, so killed flows cannot reconnect.
         if let Some(rules) = &fx.rules {
             self.current = rules.clone();
-            log_err("load rules", self.load_rules());
+            let r = self.load_rules();
+            self.note("load rules", r);
         }
         if fx.kill_states {
-            self.kill_all();
+            if self.dirty {
+                self.pending_kill = true;
+            } else {
+                self.kill_all();
+            }
         }
         fx
     }
 
     pub fn ips_changed(&mut self) {
-        log_err("push tables", self.push_tables());
+        let r = self.push_tables();
+        self.note("push tables", r);
     }
 
     pub fn set_services(&mut self, ids: Vec<String>) {
@@ -168,17 +190,35 @@ impl<P: Pf> Engine<P> {
         }
     }
 
-    /// Watchdog: re-applies main ruleset, anchor and tables if the anchor
-    /// reference vanished. Returns true if it re-applied.
+    /// Watchdog: re-applies main ruleset (only if the anchor reference
+    /// vanished), anchor and tables if the reference is missing or a previous
+    /// pf update failed. Runs any deferred kill after a successful re-apply.
+    /// Returns true if it tried to re-apply.
     pub fn ensure_anchor(&mut self) -> bool {
-        if matches!(self.pf.anchor_referenced(), Ok(true)) {
+        let missing = !matches!(self.pf.anchor_referenced(), Ok(true));
+        if !missing && !self.dirty {
             return false;
         }
-        log_err(
-            "reload main",
-            self.pf.load_main(&main_ruleset(&self.pf_conf)),
-        );
-        log_err("reload anchor", self.load_rules());
+        self.dirty = false;
+        if missing {
+            let r = self.pf.load_main(&main_ruleset(&self.pf_conf));
+            self.note("reload main", r);
+        }
+        let r = self.load_rules();
+        self.note("reload anchor", r);
+        if !self.dirty {
+            if self
+                .last_error
+                .as_deref()
+                .is_some_and(|e| e.starts_with(FW_ERR))
+            {
+                self.last_error = None;
+            }
+            if self.pending_kill {
+                self.pending_kill = false;
+                self.kill_all();
+            }
+        }
         true
     }
 
@@ -308,6 +348,57 @@ mod tests {
                 "table:eg_v6:"
             ]
         );
+    }
+
+    #[test]
+    fn failed_block_load_is_retried_by_watchdog_then_kills() {
+        let mut e = allowed_engine();
+        e.pf_mut().referenced = true;
+        e.pf_mut().calls.clear();
+        e.pf_mut().fail_on = vec!["load_anchor".into()];
+        e.input(Input::Tunnel(TunnelDetect::None));
+        assert!(e.pf().calls.iter().all(|c| !c.starts_with("kill")));
+        assert!(e
+            .status()
+            .last_error
+            .unwrap()
+            .starts_with("Firewall update failed, retrying"));
+        e.pf_mut().calls.clear();
+        assert!(e.ensure_anchor());
+        assert_eq!(
+            e.pf().calls,
+            [
+                "load_anchor:blocked",
+                "table:eg_v4:104.18.32.47/32",
+                "table:eg_v6:",
+                "kill:104.18.32.47/32"
+            ]
+        );
+        assert_eq!(e.status().last_error, None);
+        e.pf_mut().calls.clear();
+        assert!(!e.ensure_anchor());
+        assert!(e.pf().calls.is_empty());
+    }
+
+    #[test]
+    fn failed_table_push_marks_dirty_and_retries() {
+        let mut e = Engine::start(FakePf::default(), cfg(true), IpStore::default(), 1, "").unwrap();
+        e.pf_mut().referenced = true;
+        e.pf_mut().fail_on = vec!["table:eg_v4".into()];
+        e.store.insert("chatgpt", IP.parse().unwrap(), 1);
+        e.ips_changed();
+        assert!(e.status().last_error.is_some());
+        e.pf_mut().calls.clear();
+        assert!(e.ensure_anchor());
+        assert_eq!(
+            e.pf().calls,
+            [
+                "load_anchor:blocked",
+                "table:eg_v4:104.18.32.47/32",
+                "table:eg_v6:"
+            ]
+        );
+        assert_eq!(e.status().last_error, None);
     }
 
     #[test]

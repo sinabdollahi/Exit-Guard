@@ -2,7 +2,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 const PFCTL: &str = "/sbin/pfctl";
-const ANCHOR: &str = "exitguard";
+use exitguard_core::ANCHOR;
 
 pub trait Pf {
     fn load_main(&mut self, text: &str) -> Result<(), String>;
@@ -50,6 +50,19 @@ fn run(args: &[&str], stdin: Option<&str>) -> Result<(String, String), String> {
     }
 }
 
+/// pfctl arguments and stdin for replacing a table; addresses go over stdin
+/// (no temp file). An empty list flushes the table.
+pub fn table_args(table: &str, addrs: &[String]) -> (Vec<String>, Option<String>) {
+    let base = ["-a", ANCHOR, "-t", table, "-T"].map(String::from);
+    let mut args = base.to_vec();
+    if addrs.is_empty() {
+        args.push("flush".into());
+        return (args, None);
+    }
+    args.extend(["replace", "-f", "-"].map(String::from));
+    (args, Some(addrs.join("\n") + "\n"))
+}
+
 /// Extracts N from a `Token : N` line of `pfctl -E` output.
 pub fn parse_token(text: &str) -> Option<String> {
     text.lines().find_map(|l| {
@@ -88,28 +101,9 @@ impl Pf for PfCtl {
     }
 
     fn replace_table(&mut self, table: &str, addrs: &[String]) -> Result<(), String> {
-        if addrs.is_empty() {
-            return run(&["-a", ANCHOR, "-t", table, "-T", "flush"], None).map(|_| ());
-        }
-        let path =
-            std::env::temp_dir().join(format!("exitguard-{table}-{}.tmp", std::process::id()));
-        std::fs::write(&path, addrs.join("\n") + "\n")
-            .map_err(|e| format!("write table file: {e}"))?;
-        let res = run(
-            &[
-                "-a",
-                ANCHOR,
-                "-t",
-                table,
-                "-T",
-                "replace",
-                "-f",
-                &path.to_string_lossy(),
-            ],
-            None,
-        );
-        let _ = std::fs::remove_file(&path);
-        res.map(|_| ())
+        let (args, stdin) = table_args(table, addrs);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        run(&args, stdin.as_deref()).map(|_| ())
     }
 
     fn kill_states_to(&mut self, addr: &str) -> Result<(), String> {
@@ -132,11 +126,17 @@ impl Pf for PfCtl {
 pub struct FakePf {
     pub calls: Vec<String>,
     pub referenced: bool,
+    /// Call-string prefixes; the next call matching one fails (once, unrecorded).
+    pub fail_on: Vec<String>,
 }
 
 #[cfg(test)]
 impl FakePf {
     fn rec(&mut self, s: String) -> Result<(), String> {
+        if let Some(i) = self.fail_on.iter().position(|p| s.starts_with(p.as_str())) {
+            self.fail_on.remove(i);
+            return Err(format!("injected failure: {s}"));
+        }
         self.calls.push(s);
         Ok(())
     }
@@ -187,6 +187,19 @@ mod tests {
         );
         assert_eq!(parse_token("nothing"), None);
         assert_eq!(parse_token("Token : abc"), None);
+    }
+
+    #[test]
+    fn replace_table_uses_stdin_no_temp_file() {
+        let (args, stdin) = table_args("eg_v4", &["1.2.3.4/32".into(), "10.0.0.0/8".into()]);
+        assert_eq!(
+            args,
+            ["-a", "exitguard", "-t", "eg_v4", "-T", "replace", "-f", "-"]
+        );
+        assert_eq!(stdin.as_deref(), Some("1.2.3.4/32\n10.0.0.0/8\n"));
+        let (args, stdin) = table_args("eg_v6", &[]);
+        assert_eq!(args, ["-a", "exitguard", "-t", "eg_v6", "-T", "flush"]);
+        assert_eq!(stdin, None);
     }
 
     #[test]
