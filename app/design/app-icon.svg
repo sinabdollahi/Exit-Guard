@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!-- Exit Guard app icon, from app/mockup/index.html (#appicon) -->
+<defs>
+<linearGradient id="ig-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d8bff"/>
+      <stop offset=".55" stop-color="#1f5fe0"/>
+      <stop offset="1" stop-color="#1238a8"/>
+    </linearGradient>
+    <radialGradient id="ig-glow" cx=".5" cy=".22" r=".75">
+      <stop offset="0" stop-color="#9fd0ff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#9fd0ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ig-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".28"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ig-shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d7e2f4"/>
+    </linearGradient>
+    <linearGradient id="ig-shield-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#a9bcdf"/>
+    </linearGradient>
+    <linearGradient id="ig-globe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f7af5"/>
+      <stop offset="1" stop-color="#1647b8"/>
+    </linearGradient>
+    <clipPath id="ig-clip"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <clipPath id="ig-globe-clip"><circle cx="512" cy="522" r="136"/></clipPath>
+    <filter id="ig-drop" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".28"/>
+    </filter>
+    <filter id="ig-shield-shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#04154f" flood-opacity=".5"/>
+    </filter>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ig-bg)" filter="url(#ig-drop)"/>
+      <g clip-path="url(#ig-clip)">
+        <rect x="100" y="100" width="824" height="824" fill="url(#ig-glow)"/>
+        <!-- faint orbit / latitude rings behind the shield -->
+        <g fill="none" stroke="#fff" stroke-opacity=".11" stroke-width="5">
+          <circle cx="512" cy="540" r="380"/>
+          <ellipse cx="512" cy="540" rx="380" ry="130"/>
+          <ellipse cx="512" cy="540" rx="150" ry="380"/>
+        </g>
+        <rect x="100" y="100" width="824" height="412" fill="url(#ig-sheen)"/>
+      </g>
+      <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="4"/>
+      <!-- shield -->
+      <g filter="url(#ig-shield-shadow)">
+        <path d="M512 226 C585 276 652 296 736 300 V516 C736 662 642 764 512 816 C382 764 288 662 288 516 V300 C372 296 439 276 512 226 Z" fill="url(#ig-shield-edge)"/>
+        <path d="M512 248 C579 293 640 312 716 316 V516 C716 648 632 742 512 792 C392 742 308 648 308 516 V316 C384 312 445 293 512 248 Z" fill="url(#ig-shield)"/>
+      </g>
+      <!-- globe inside shield -->
+      <circle cx="512" cy="522" r="136" fill="url(#ig-globe)"/>
+      <g clip-path="url(#ig-globe-clip)" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="13">
+        <ellipse cx="512" cy="522" rx="58" ry="136"/>
+        <line x1="376" y1="522" x2="648" y2="522"/>
+        <path d="M384 460 C440 478 584 478 640 460"/>
+        <path d="M384 584 C440 566 584 566 640 584"/>
+      </g>
+      <circle cx="512" cy="522" r="136" fill="none" stroke="#0e3591" stroke-opacity=".35" stroke-width="4"/>
+      <ellipse cx="470" cy="452" rx="70" ry="34" fill="#fff" fill-opacity=".16" transform="rotate(-24 470 452)"/>
+</svg>

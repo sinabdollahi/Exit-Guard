@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Tray template glyph, from app/mockup/index.html (#tray-blocked). Black + alpha only. -->
+<defs>
+<mask id="m-check" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M8.4 12.1 L10.9 14.6 L15.8 9.5" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+    <mask id="m-excl" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M12 7.6 V12.6" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="12" cy="15.9" r="1.35" fill="#000"/>
+    </mask>
+</defs>
+<path d="M12 2.6 C14.6 4.4 17 5.2 19.6 5.4 V11.4 C19.6 16 16.5 19.6 12 21.4 C7.5 19.6 4.4 16 4.4 11.4 V5.4 C7 5.2 9.4 4.4 12 2.6 Z" fill="#000" mask="url(#m-excl)"/>
+</svg>
