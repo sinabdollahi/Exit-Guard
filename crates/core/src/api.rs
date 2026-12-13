@@ -43,7 +43,13 @@ mod tests {
 
     #[test]
     fn request_json_shape() {
-        let r: Request = serde_json::from_str(r#"{"type":"set_countries","codes":["GB"]}"#).unwrap();
-        assert_eq!(r, Request::SetCountries { codes: vec!["GB".into()] });
+        let r: Request =
+            serde_json::from_str(r#"{"type":"set_countries","codes":["GB"]}"#).unwrap();
+        assert_eq!(
+            r,
+            Request::SetCountries {
+                codes: vec!["GB".into()]
+            }
+        );
     }
 }

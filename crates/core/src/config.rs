@@ -34,7 +34,9 @@ pub enum CustomEntry {
 fn valid_host(s: &str) -> bool {
     s.contains('.')
         && s.split('.').all(|l| {
-            !l.is_empty() && l.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+            !l.is_empty()
+                && l.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
         })
 }
 
@@ -97,8 +99,9 @@ mod tests {
 
     #[test]
     fn custom_rejects_bad_lines_with_line_numbers() {
-        let (ok, err) =
-            parse_custom_list("# mine\n\n*.openai.com\nhttps://chatgpt.com/\n300.1.1.1\n Claude.AI \n");
+        let (ok, err) = parse_custom_list(
+            "# mine\n\n*.openai.com\nhttps://chatgpt.com/\n300.1.1.1\n Claude.AI \n",
+        );
         assert_eq!(ok, vec![CustomEntry::Host("claude.ai".into())]);
         assert_eq!(err.iter().map(|e| e.0).collect::<Vec<_>>(), vec![3, 4, 5]);
     }
