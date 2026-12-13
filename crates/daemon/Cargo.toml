@@ -1,0 +1,12 @@
+[package]
+name = "exitguardd"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "exitguardd"
+path = "src/main.rs"
+
+[dependencies]
+exitguard-core = { path = "../core" }
+ipnet = "2"
