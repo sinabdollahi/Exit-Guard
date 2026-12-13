@@ -39,6 +39,7 @@
       "icons/icon.ico"
     ],
     "macOS": {
+      "minimumSystemVersion": "13.0",
       "signingIdentity": "-",
       "dmg": {
         "background": "../dmg/background.tiff",
