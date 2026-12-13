@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="400" viewBox="0 0 660 400">
+<!-- DMG window background, adapted from app/mockup/index.html (#s-dmg).
+     Finder draws the app icon (centre 180,220) and the Applications link (480,220)
+     with their labels, so only the art behind them lives here. -->
+<defs>
+  <linearGradient id="dmg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fd"/><stop offset="1" stop-color="#e4ebf8"/></linearGradient>
+  <radialGradient id="dmg-glow" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#cfe0ff" stop-opacity=".9"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="660" height="400" fill="url(#dmg-bg)"/>
+<rect width="660" height="400" fill="url(#dmg-glow)"/>
+<g fill="none" stroke="#2f6fe0" stroke-opacity=".07" stroke-width="1.5">
+  <circle cx="330" cy="560" r="330"/><ellipse cx="330" cy="560" rx="330" ry="110"/><ellipse cx="330" cy="560" rx="130" ry="330"/>
+</g>
+<!-- hint -->
+<text x="330" y="78" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1d1d1f">Drag Exit Guard to Applications</text>
+<!-- arrow between the two icons -->
+<path d="M268 216 C 300 188, 360 188, 392 216" fill="none" stroke="#2f6fe0" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/>
+<path d="M384 204 L395 218 L378 222" fill="none" stroke="#2f6fe0" stroke-opacity=".7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- first-open note -->
+<rect x="110" y="330" width="440" height="40" rx="10" fill="#fff" fill-opacity=".75" stroke="#000" stroke-opacity=".06"/>
+<text x="330" y="355" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" fill="#3a3a3c">First open: System Settings → Privacy &amp; Security → Open Anyway</text>
+</svg>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate app and tray images from the SVGs in app/design.
+# Regenerate app, tray and DMG images from the SVGs in app/design.
 # Needs rsvg-convert (brew install librsvg), iconutil (macOS) and the Tauri CLI.
 set -euo pipefail
 cd "$(dirname "$0")/../app"
@@ -28,3 +28,9 @@ for n in allowed blocked disabled; do
   rsvg-convert -w 36 -h 36 $D/tray-$n.svg -o $I/tray-$n@2x.png
 done
 
+# DMG window background, 660x400 and @2x.
+mkdir -p dmg
+rsvg-convert -w 660 -h 400 $D/dmg-background.svg -o dmg/background.png
+rsvg-convert -w 1320 -h 800 $D/dmg-background.svg -o dmg/background@2x.png
+# Finder picks the right resolution from a multi-image TIFF.
+tiffutil -cathidpicheck dmg/background.png dmg/background@2x.png -out dmg/background.tiff

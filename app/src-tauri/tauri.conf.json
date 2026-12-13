@@ -40,6 +40,13 @@
       "icons/icon.ico"
     ],
     "macOS": {
+      "signingIdentity": "-",
+      "dmg": {
+        "background": "../dmg/background.tiff",
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 180, "y": 220 },
+        "applicationFolderPosition": { "x": 480, "y": 220 }
+      },
       "files": {
         "MacOS/exitguardd": "../../target/release/exitguardd",
         "Library/LaunchDaemons/com.exitguard.daemon.plist": "../../crates/daemon/launchd/com.exitguard.daemon.plist"
