@@ -37,6 +37,7 @@ The moment that stops being true, their connections are cut. Everything else kee
 - [Build from source](#build-from-source)
 - [Project structure](#project-structure)
 - [Contributing](#contributing)
+- [Security](#security)
 - [License](#license)
 
 ## Download
@@ -559,6 +560,10 @@ Issues and pull requests are welcome.
   `npm run build` in `app/` for front-end changes. Anything that changes pf rules needs a test in
   `crates/core` and a note on how you verified it on a real tunnel.
 - Keep the fail-closed rule: when in doubt, block.
+
+## Security
+
+Found a vulnerability? Please report it privately. See [SECURITY.md](SECURITY.md).
 
 ## License
 
