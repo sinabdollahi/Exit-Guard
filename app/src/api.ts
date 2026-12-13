@@ -66,5 +66,18 @@ export const validateCustom = (lines: string) => invoke<[number, string][]>("val
 export const setCountries = (codes: string[]) => invoke<void>("set_countries", { codes });
 export const quit = () => invoke<void>("quit");
 
+export type HelperState = { state: "missing" } | { state: "running" | "outdated"; version: string };
+/** Error value when the user dismisses the admin password prompt. */
+export const CANCELLED = "cancelled";
+export const helperState = () => invoke<HelperState>("helper_state");
+/** Installs or updates the helper; asks for the Mac password once. */
+export const installHelper = () => invoke<void>("install_helper");
+export const uninstallHelper = () => invoke<void>("uninstall_helper");
+/** Current VPN exit country, only when a full tunnel is up (else null). */
+export const exitCountry = () => invoke<string | null>("exit_country");
+export const autostart = () => invoke<boolean>("autostart");
+export const setAutostart = (on: boolean) => invoke<void>("set_autostart", { on });
+export const showWindow = () => invoke<void>("show_window");
+
 export const onStatus = (cb: (e: StatusEvent) => void): Promise<UnlistenFn> =>
   listen<StatusEvent>("status", (e) => cb(e.payload));

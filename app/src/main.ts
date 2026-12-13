@@ -1,17 +1,27 @@
+import { getVersion } from "@tauri-apps/api/app";
 import * as api from "./api.ts";
 import type { Data, Status, StatusEvent } from "./api.ts";
 import { $ } from "./dom.ts";
 import * as store from "./store.ts";
 import * as countriesView from "./views/countries.ts";
 import * as customView from "./views/custom.ts";
+import * as onboarding from "./views/onboarding.ts";
 import * as servicesView from "./views/services.ts";
 import * as settingsView from "./views/settings.ts";
 import * as statusView from "./views/status.ts";
 
 type ViewName = "main" | "domains" | "add";
+/** What fills the panel: setup, the helper panel (missing/outdated/removed), or the normal views. */
+type Mode = "loading" | "onboarding" | "helper" | "main";
+type HelperPanel = "missing" | "update" | "removed";
 
 let data: Data;
 let view: ViewName = "main";
+let mode: Mode = "loading";
+let panel: HelperPanel = "missing";
+let appVersion = "";
+/** An install is running from the helper panel; ignore status events meanwhile. */
+let installing = false;
 /** Last real status, so the lists stay visible (locked) during a helper error. */
 let lastGood: Status | null = null;
 
@@ -42,6 +52,7 @@ function showView(name: ViewName): void {
 
 function openSheet(): void {
   showView("main");
+  settingsView.reset($("#sheet"));
   const sheet = $("#sheet");
   sheet.classList.add("on");
   sheet.removeAttribute("inert");
@@ -57,19 +68,103 @@ function closeSheet(): void {
   $("#dim").classList.remove("on");
 }
 
+/* ---------- modes ---------- */
+
+function setMode(m: Mode): void {
+  mode = m;
+  $("#onboarding").hidden = m !== "onboarding";
+  $("#missing").hidden = m !== "helper";
+  $("#views").hidden = m !== "main";
+  if (m !== "main") closeSheet();
+}
+
+const PANELS: Record<HelperPanel, { title: string; body: string; button: string }> = {
+  missing: {
+    title: "Helper not running",
+    body: "The background helper that applies the firewall rules isn't running, so your settings can't be shown or changed.",
+    button: "Reinstall",
+  },
+  update: {
+    title: "Update the helper",
+    body: "This version of Exit Guard needs a newer background helper. You'll be asked for your Mac password once.",
+    button: "Update helper",
+  },
+  removed: {
+    title: "Exit Guard uninstalled",
+    body: "The helper, its firewall rules and your settings were removed. AI services use your normal connection. You can quit now.",
+    button: "Reinstall",
+  },
+};
+
+function showHelperPanel(kind: HelperPanel): void {
+  panel = kind;
+  const p = PANELS[kind];
+  $("#mTitle").textContent = p.title;
+  $("#mBody").textContent = p.body;
+  $("#reinstall").textContent = p.button;
+  $("#reinstall").hidden = false;
+  $("#mQuit").hidden = kind !== "removed";
+  $("#mProgress").hidden = true;
+  $("#mNote").textContent = "";
+  setMode("helper");
+}
+
+/** Pick what to show from the helper's state. `firstRun`: a missing helper means setup. */
+async function decide(firstRun: boolean): Promise<void> {
+  let h: api.HelperState;
+  try {
+    h = await api.helperState();
+  } catch {
+    h = { state: "missing" };
+  }
+  if (h.state === "outdated") return showHelperPanel("update");
+  if (h.state === "missing") {
+    if (!firstRun) return showHelperPanel("missing");
+    return startOnboarding(false);
+  }
+  try {
+    const s = await api.status();
+    store.setLatest(s);
+    if (!s.config.countries.length) return startOnboarding(true);
+  } catch {
+    // Falls through: the poll reports the error state.
+  }
+  setMode("main");
+  renderAll();
+}
+
+function startOnboarding(installed: boolean): void {
+  onboarding.start(installed);
+  setMode("onboarding");
+  void api.showWindow();
+}
+
+/** Reinstall / Update button on the helper panel. */
+async function reinstall(): Promise<void> {
+  installing = true;
+  $("#reinstall").hidden = true;
+  $("#mQuit").hidden = true;
+  $("#mNote").textContent = "";
+  $("#mProgress").hidden = false;
+  try {
+    await onboarding.installAndWait((t) => ($("#mProgressText").textContent = t));
+    await decide(false);
+  } catch (e) {
+    $("#mProgress").hidden = true;
+    $("#reinstall").hidden = false;
+    $("#mNote").textContent = onboarding.installError(e);
+  } finally {
+    installing = false;
+  }
+}
+
 /* ---------- rendering ---------- */
 
-/** Update everything in place from the latest status (+ pending local changes). */
+/** Update the main views in place from the latest status (+ pending local changes). */
 function renderAll(): void {
+  if (mode !== "main") return;
   const ev = store.current();
   if (!ev) return;
-  const missing = "helper" in ev && ev.helper === "missing";
-  $("#missing").hidden = !missing;
-  $("#views").hidden = missing;
-  if (missing) {
-    closeSheet();
-    return;
-  }
   if (!("helper" in ev)) lastGood = ev;
 
   statusView.render($("#statusRoot"), ev, data);
@@ -85,7 +180,17 @@ function renderAll(): void {
 
 function onEvent(ev: StatusEvent): void {
   store.setLatest(ev);
-  renderAll();
+  if (mode === "onboarding") return onboarding.onStatus(ev);
+  if (mode === "main") {
+    if ("helper" in ev && ev.helper === "missing") return showHelperPanel("missing");
+    if (!("helper" in ev) && appVersion && ev.version !== appVersion) return showHelperPanel("update");
+    return renderAll();
+  }
+  // The helper came back (e.g. installed from a terminal) while its panel is up.
+  if (mode === "helper" && panel === "missing" && !installing && !("helper" in ev)) {
+    installing = true;
+    void decide(false).finally(() => (installing = false));
+  }
 }
 
 /* ---------- startup ---------- */
@@ -96,7 +201,12 @@ async function main(): Promise<void> {
   store.init(data, renderAll);
 
   customView.init($("#domainsRoot"), () => showView("main"));
-  settingsView.init($("#sheet"), closeSheet);
+  settingsView.init($("#sheet"), closeSheet, () => showHelperPanel("removed"));
+  onboarding.init($("#onboarding"), data, () => {
+    setMode("main");
+    renderAll();
+  });
+  $("#reinstall").addEventListener("click", () => void reinstall());
   countriesView.wireAddView(() => showView("main"));
 
   $("#openSettings").addEventListener("click", openSheet);
@@ -116,12 +226,9 @@ async function main(): Promise<void> {
     }
   });
 
+  appVersion = await getVersion().catch(() => "");
   await api.onStatus(onEvent);
-  try {
-    onEvent(await api.status());
-  } catch (e) {
-    onEvent({ helper: e === "helper_not_running" ? "missing" : "error" });
-  }
+  await decide(true);
 }
 
 void main();

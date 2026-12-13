@@ -12,6 +12,13 @@ PLIST_DST="/Library/LaunchDaemons/$LABEL.plist"
 cd "$ROOT"
 cargo build --release -p exitguardd
 
+# Stage the files in a private temp dir first: root can't read files under
+# TCC-protected folders (~/Desktop, ~/Documents, ~/Downloads).
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+cp "$ROOT/target/release/exitguardd" "$STAGE/exitguardd"
+cp "$PLIST_SRC" "$STAGE/$LABEL.plist"
+
 # Stop the old job first and wait for it to go away: overwriting a running
 # signed binary in place breaks its cached code signature (SIGKILL on exec),
 # and bootstrapping right after bootout races.
@@ -22,8 +29,8 @@ for _ in $(seq 1 50); do
 done
 
 sudo install -d -o root -g wheel -m 0755 "/Library/PrivilegedHelperTools"
-sudo install -m 0755 -o root -g wheel "$ROOT/target/release/exitguardd" "$BIN_DST"
-sudo install -m 0644 -o root -g wheel "$PLIST_SRC" "$PLIST_DST"
+sudo install -m 0755 -o root -g wheel "$STAGE/exitguardd" "$BIN_DST"
+sudo install -m 0644 -o root -g wheel "$STAGE/$LABEL.plist" "$PLIST_DST"
 
 sudo launchctl bootstrap system "$PLIST_DST"
 echo "Installed. Check: sudo launchctl print system/$LABEL | grep state"

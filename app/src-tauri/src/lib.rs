@@ -1,5 +1,6 @@
 mod client;
 mod commands;
+mod installer;
 mod tray;
 
 use std::time::Duration;
@@ -9,7 +10,9 @@ use tauri::{Emitter, Manager, WindowEvent};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_positioner::init())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(tray::LastHide::default())
+        .manage(tray::Pinned::default())
         .invoke_handler(tauri::generate_handler![
             commands::status,
             commands::presets,
@@ -20,6 +23,13 @@ pub fn run() {
             commands::validate_custom,
             commands::set_countries,
             commands::quit,
+            commands::helper_state,
+            commands::install_helper,
+            commands::uninstall_helper,
+            commands::exit_country,
+            commands::autostart,
+            commands::set_autostart,
+            commands::show_window,
         ])
         .setup(|app| {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -43,6 +53,9 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::Focused(false) = event {
+                if window.state::<tray::Pinned>().get() {
+                    return;
+                }
                 window.state::<tray::LastHide>().mark();
                 let _ = window.hide();
             }

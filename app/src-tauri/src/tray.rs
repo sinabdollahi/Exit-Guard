@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::image::Image;
@@ -23,6 +24,32 @@ impl LastHide {
 
     fn since(&self) -> Option<Duration> {
         self.0.lock().ok().and_then(|t| t.map(|i| i.elapsed()))
+    }
+}
+
+/// Set while a password prompt is up, so losing focus to it doesn't hide the popover.
+#[derive(Default)]
+pub struct Pinned(AtomicBool);
+
+impl Pinned {
+    pub fn set(&self, on: bool) {
+        self.0.store(on, Ordering::Relaxed);
+    }
+
+    pub fn get(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+/// Show the popover under the tray icon. Before the first tray event the
+/// icon's position is unknown, so fall back to the top-right corner.
+pub fn show(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        if w.move_window(Position::TrayBottomCenter).is_err() {
+            let _ = w.move_window(Position::TopRight);
+        }
+        let _ = w.show();
+        let _ = w.set_focus();
     }
 }
 
@@ -52,9 +79,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<TrayIcon> {
                     if w.is_visible().unwrap_or(false) {
                         let _ = w.hide();
                     } else if click_opens(app.state::<LastHide>().since()) {
-                        let _ = w.move_window(Position::TrayBottomCenter);
-                        let _ = w.show();
-                        let _ = w.set_focus();
+                        show(app);
                     }
                 }
             }

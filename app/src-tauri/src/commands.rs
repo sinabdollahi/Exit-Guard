@@ -1,5 +1,9 @@
 use crate::client::request;
+use crate::installer::{self, HelperInstaller, HelperState, ScriptInstaller};
 use exitguard_core::{parse_custom_list, Request, Response, Service, Status};
+use crate::tray;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_autostart::ManagerExt;
 
 async fn call(req: Request) -> Result<Response, String> {
     tauri::async_runtime::spawn_blocking(move || request(&req))
@@ -70,4 +74,60 @@ pub async fn set_countries(codes: Vec<String>) -> Result<(), String> {
 #[tauri::command]
 pub fn quit(app: tauri::AppHandle) {
     app.exit(0);
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn helper_state() -> Result<HelperState, String> {
+    blocking(|| ScriptInstaller::from_bundle().state()).await
+}
+
+/// Installs or updates the helper (one password prompt). Err("cancelled")
+/// when the user dismisses the prompt.
+#[tauri::command]
+pub async fn install_helper(app: AppHandle) -> Result<(), String> {
+    pinned(&app, || ScriptInstaller::from_bundle().install()).await
+}
+
+#[tauri::command]
+pub async fn uninstall_helper(app: AppHandle) -> Result<(), String> {
+    pinned(&app, || ScriptInstaller::from_bundle().uninstall()).await
+}
+
+/// Run `f` (which may show the admin password prompt) with the popover kept
+/// open, then give it focus back.
+async fn pinned(app: &AppHandle, f: impl FnOnce() -> Result<(), String> + Send + 'static) -> Result<(), String> {
+    let pin = app.state::<tray::Pinned>();
+    pin.set(true);
+    let r = blocking(f).await;
+    pin.set(false);
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_focus();
+    }
+    r?
+}
+
+#[tauri::command]
+pub fn show_window(app: AppHandle) {
+    tray::show(&app);
+}
+
+/// Exit country to pre-select during onboarding (only with a full VPN tunnel).
+#[tauri::command]
+pub async fn exit_country() -> Result<Option<String>, String> {
+    blocking(installer::current_exit_country).await
+}
+
+#[tauri::command]
+pub fn autostart(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
+    let l = app.autolaunch();
+    if on { l.enable() } else { l.disable() }.map_err(|e| e.to_string())
 }
