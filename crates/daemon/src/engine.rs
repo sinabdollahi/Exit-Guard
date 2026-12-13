@@ -24,6 +24,8 @@ pub struct Engine<P: Pf> {
     reset_at: Option<u64>,
     /// Last country check error; cleared by a successful check.
     check_error: Option<String>,
+    /// The saved config could not be read; cleared when the user saves.
+    pub config_error: Option<String>,
     /// Line errors from the last custom-list update, shown in status.
     pub custom_errors: Vec<(usize, String)>,
     pf: P,
@@ -47,6 +49,18 @@ fn log_err(what: &str, r: Result<(), String>) {
     }
 }
 
+/// The literal IPs and CIDRs of a custom list (hosts are resolved instead).
+fn custom_nets(entries: &[CustomEntry]) -> Vec<IpNet> {
+    entries
+        .iter()
+        .filter_map(|e| match e {
+            CustomEntry::Ip(ip) => Some(IpNet::from(*ip)),
+            CustomEntry::Net(n) => Some(*n),
+            CustomEntry::Host(_) => None,
+        })
+        .collect()
+}
+
 fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -65,6 +79,8 @@ impl<P: Pf> Engine<P> {
         pf_conf: &str,
     ) -> Result<Self, String> {
         store.prune(now);
+        // ips.json may be lost or stale; config.json is the source of truth.
+        store.set_custom(custom_nets(&config.custom));
         let machine = Machine::new(config.enabled, config.countries.clone());
         let rules = machine.startup_effects().rules.unwrap_or(RuleSet::Blocked);
         let mut e = Engine {
@@ -75,6 +91,7 @@ impl<P: Pf> Engine<P> {
             fw_error: None,
             reset_at: None,
             check_error: None,
+            config_error: None,
             custom_errors: vec![],
             pf,
             pf_conf: pf_conf.to_string(),
@@ -203,22 +220,14 @@ impl<P: Pf> Engine<P> {
     }
 
     pub fn set_custom(&mut self, entries: Vec<CustomEntry>) {
-        let nets: Vec<IpNet> = entries
-            .iter()
-            .filter_map(|e| match e {
-                CustomEntry::Ip(ip) => Some(IpNet::from(*ip)),
-                CustomEntry::Net(n) => Some(*n),
-                CustomEntry::Host(_) => None,
-            })
-            .collect();
-        self.store.set_custom(nets);
+        self.store.set_custom(custom_nets(&entries));
         self.config.custom = entries;
         self.ips_changed();
     }
 
     /// The error shown in status, most important first: a pending pf
-    /// failure, a recent pf reset by another program, then the last check
-    /// error.
+    /// failure, a recent pf reset by another program, an unreadable config,
+    /// then the last check error.
     fn last_error(&self) -> Option<String> {
         let recent_reset = self
             .reset_at
@@ -226,6 +235,7 @@ impl<P: Pf> Engine<P> {
         self.fw_error
             .clone()
             .or_else(|| recent_reset.then(|| PF_RESET.to_string()))
+            .or_else(|| self.config_error.clone())
             .or_else(|| self.check_error.clone())
     }
 
@@ -428,6 +438,21 @@ mod tests {
                 "table:eg_v6:",
                 "kill:104.18.32.47/32"
             ]
+        );
+    }
+
+    #[test]
+    fn start_reapplies_custom_entries_from_config() {
+        let mut c = cfg(true);
+        c.custom = vec![
+            CustomEntry::Net("198.51.100.0/24".parse().unwrap()),
+            CustomEntry::Ip("2001:db8::1".parse().unwrap()),
+            CustomEntry::Host("example.com".into()),
+        ];
+        let e = Engine::start(FakePf::default(), c, IpStore::default(), 1, "").unwrap();
+        assert_eq!(
+            e.pf().calls[2..4],
+            ["table:eg_v4:198.51.100.0/24", "table:eg_v6:2001:db8::1/128"]
         );
     }
 

@@ -200,9 +200,12 @@ impl<P: Pf> Daemon<P> {
         let _ = self.kick.send(());
     }
 
-    fn persisted(&self) -> Response {
+    fn persisted(&mut self) -> Response {
         match self.save_config() {
-            Ok(()) => Response::Ok,
+            Ok(()) => {
+                self.engine.config_error = None;
+                Response::Ok
+            }
             Err(e) => {
                 eprintln!("exitguardd: persist config: {e}");
                 Response::Error {
@@ -277,6 +280,43 @@ pub fn start_engine<P: Pf>(
     let token = engine.pf_mut().enable()?;
     engine.swap_token(&token, old_token, token_path);
     Ok((engine, token))
+}
+
+const CONFIG_UNREADABLE: &str = "Settings were unreadable and were reset: \
+protection is on with the default services. Pick your countries again.";
+
+/// Loads config.json. A missing file is a fresh install (defaults, Off).
+/// An unreadable or corrupt file must not turn protection off: it is kept
+/// as `config.json.corrupt`, and the fail-closed config (on, default
+/// services, no countries) is saved in its place and returned with a
+/// message for status.
+pub fn load_config(path: &Path) -> (Config, Option<String>) {
+    let err = match fs::read(path) {
+        Ok(b) => match serde_json::from_slice(&b) {
+            Ok(c) => return (c, None),
+            Err(e) => {
+                let mut bak = path.as_os_str().to_owned();
+                bak.push(".corrupt");
+                if let Err(e) = fs::rename(path, &bak) {
+                    eprintln!("exitguardd: back up corrupt config: {e}");
+                }
+                format!("config.json corrupt, kept as config.json.corrupt: {e}")
+            }
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Config::default(), None),
+        Err(e) => format!("config.json unreadable: {e}"),
+    };
+    eprintln!("exitguardd: {err}; starting with protection on");
+    let config = Config::fail_closed();
+    match serde_json::to_vec_pretty(&config) {
+        Ok(json) => {
+            if let Err(e) = write_atomic(path, &json, 0o644) {
+                eprintln!("exitguardd: save fail-closed config: {e}");
+            }
+        }
+        Err(e) => eprintln!("exitguardd: encode config: {e}"),
+    }
+    (config, Some(CONFIG_UNREADABLE.to_string()))
 }
 
 /// Reads a JSON file; `None` (logged) if missing or corrupt.
@@ -667,6 +707,60 @@ mod tests {
             enabled: true,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn missing_config_is_a_fresh_install() {
+        let h = harness(false);
+        let p = h.dir.join("config.json");
+        let _ = fs::remove_file(&p);
+        assert_eq!(load_config(&p), (Config::default(), None));
+    }
+
+    #[test]
+    fn partial_config_loads_with_defaults() {
+        let h = harness(false);
+        let p = h.dir.join("config.json");
+        fs::write(&p, r#"{"enabled":false,"countries":["GB"]}"#).unwrap();
+        let (c, err) = load_config(&p);
+        assert_eq!(err, None);
+        assert!(!c.enabled);
+        assert_eq!(c.countries, ["GB"]);
+    }
+
+    #[test]
+    fn corrupt_config_fails_closed_and_keeps_a_backup() {
+        let h = harness(false);
+        let p = h.dir.join("config.json");
+        fs::write(&p, b"{\"enabled\": fal").unwrap();
+        let (c, err) = load_config(&p);
+        assert_eq!(c, Config::fail_closed());
+        assert!(err.unwrap().contains("unreadable"));
+        assert_eq!(
+            fs::read(h.dir.join("config.json.corrupt")).unwrap(),
+            b"{\"enabled\": fal"
+        );
+        // The fail-closed config is saved, so a restart stays on.
+        let saved: Config = serde_json::from_slice(&fs::read(&p).unwrap()).unwrap();
+        assert_eq!(saved, Config::fail_closed());
+        assert_eq!(load_config(&p), (Config::fail_closed(), None));
+    }
+
+    #[test]
+    fn config_error_shows_until_the_user_saves() {
+        let mut h = harness(true);
+        h.d.engine.config_error = Some("Settings were unreadable".into());
+        let Response::Status(s) = h.d.handle_request(Request::Status) else {
+            panic!()
+        };
+        assert_eq!(s.last_error.as_deref(), Some("Settings were unreadable"));
+        h.d.handle_request(Request::SetCountries {
+            codes: vec!["GB".into()],
+        });
+        let Response::Status(s) = h.d.handle_request(Request::Status) else {
+            panic!()
+        };
+        assert_eq!(s.last_error, None);
     }
 
     #[test]

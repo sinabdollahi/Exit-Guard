@@ -2,13 +2,40 @@ use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
 
+/// Every field has a serde default, so a file from an older or newer
+/// version still loads. A missing `enabled` reads as on (fail closed).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Config {
+    #[serde(default = "enabled_default")]
     pub enabled: bool,
+    #[serde(default)]
     pub services: Vec<String>,
+    #[serde(default)]
     pub custom: Vec<CustomEntry>,
+    #[serde(default)]
     pub countries: Vec<String>,
+    #[serde(default = "check_interval_default")]
     pub check_interval_s: u64,
+}
+
+fn enabled_default() -> bool {
+    true
+}
+
+fn check_interval_default() -> u64 {
+    5
+}
+
+impl Config {
+    /// Used when the saved config cannot be read: protection on, default
+    /// services, no allowed countries, so every guarded service is blocked.
+    pub fn fail_closed() -> Self {
+        Config {
+            enabled: true,
+            services: crate::default_services(),
+            ..Default::default()
+        }
+    }
 }
 
 impl Default for Config {
@@ -18,7 +45,7 @@ impl Default for Config {
             services: vec![],
             custom: vec![],
             countries: vec![],
-            check_interval_s: 5,
+            check_interval_s: check_interval_default(),
         }
     }
 }
@@ -104,6 +131,27 @@ mod tests {
         );
         assert_eq!(ok, vec![CustomEntry::Host("claude.ai".into())]);
         assert_eq!(err.iter().map(|e| e.0).collect::<Vec<_>>(), vec![3, 4, 5]);
+    }
+
+    #[test]
+    fn missing_fields_default_and_unknown_fields_are_ignored() {
+        let c: Config =
+            serde_json::from_str(r#"{"services":["claude"],"future_field":1}"#).unwrap();
+        assert!(c.enabled, "a missing enabled flag fails closed");
+        assert_eq!(c.services, ["claude"]);
+        assert!(c.custom.is_empty() && c.countries.is_empty());
+        assert_eq!(c.check_interval_s, 5);
+        let c: Config = serde_json::from_str(r#"{"enabled":false}"#).unwrap();
+        assert!(!c.enabled);
+    }
+
+    #[test]
+    fn fail_closed_config() {
+        let c = Config::fail_closed();
+        assert!(c.enabled);
+        assert_eq!(c.services, crate::default_services());
+        assert!(c.countries.is_empty() && c.custom.is_empty());
+        assert_eq!(c.check_interval_s, 5);
     }
 
     #[test]

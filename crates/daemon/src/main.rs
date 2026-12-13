@@ -8,8 +8,8 @@ mod resolver;
 mod server;
 mod watch;
 
-use daemon::{load_json, start_engine, Daemon};
-use exitguard_core::{Config, IpStore};
+use daemon::{load_config, load_json, start_engine, Daemon};
+use exitguard_core::IpStore;
 use paths::Paths;
 use pf::PfCtl;
 use std::fs;
@@ -60,8 +60,9 @@ fn main() {
         die("data dir", e);
     }
 
-    // 2. Config and IP store (defaults if missing or corrupt).
-    let config: Config = load_json(&paths.config, "config.json").unwrap_or_default();
+    // 2. Config (fails closed if corrupt) and IP store (default if missing
+    // or corrupt; custom entries are re-applied from config).
+    let (config, config_error) = load_config(&paths.config);
     let mut store: IpStore = load_json(&paths.ips, "ips.json").unwrap_or_default();
     store.prune(now);
     store.seed(now);
@@ -72,7 +73,7 @@ fn main() {
         .ok()
         .map(|t| t.trim().to_string());
     let pf_conf = fs::read_to_string(paths::PF_CONF).unwrap_or_else(|e| die("read pf.conf", e));
-    let (engine, token) = start_engine(
+    let (mut engine, token) = start_engine(
         PfCtl,
         config,
         store,
@@ -82,6 +83,7 @@ fn main() {
         &paths.token,
     )
     .unwrap_or_else(|e| die("engine start", e));
+    engine.config_error = config_error;
 
     // 5. Socket.
     let listener = server::bind(&paths.socket).unwrap_or_else(|e| die("bind socket", e));

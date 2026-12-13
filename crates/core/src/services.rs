@@ -119,6 +119,19 @@ pub fn preset(id: &str) -> Option<&'static Service> {
     PRESETS.iter().find(|s| s.id == id)
 }
 
+/// Services left off by default (Gemini can also block other Google
+/// services). Mirrors `OFF_BY_DEFAULT` in the app's onboarding.
+const OFF_BY_DEFAULT: &[&str] = &["gemini", "grok"];
+
+/// The services onboarding selects by default.
+pub fn default_services() -> Vec<String> {
+    PRESETS
+        .iter()
+        .filter(|s| !OFF_BY_DEFAULT.contains(&s.id))
+        .map(|s| s.id.to_string())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,6 +169,13 @@ mod tests {
         ] {
             assert!(s.hosts.contains(&h), "{h}");
         }
+    }
+    #[test]
+    fn default_services_leave_gemini_and_grok_off() {
+        assert_eq!(
+            default_services(),
+            ["chatgpt", "claude", "copilot", "perplexity"]
+        );
     }
     #[test]
     fn gemini_has_shared_ip_note() {
