@@ -551,7 +551,7 @@ Issues and pull requests are welcome.
 
 ## License
 
-License: TBD.
+[MIT](LICENSE) © 2026 Sina.
 
 Inspired by the command-line [`killswitch`](https://github.com/vpn-kill-switch/killswitch) tool; no
 code from it is used.
