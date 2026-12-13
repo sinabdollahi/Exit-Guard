@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Exit Guard UI mockup</title>
+<style>
+/* ===== Tokens ===== */
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "Helvetica Neue", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro", "Helvetica Neue", sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-pop: cubic-bezier(.2, .9, .3, 1.15);
+
+  --page: #ececef;
+  --page-raised: #f7f7f9;
+  --label: rgba(0,0,0,.86);
+  --label2: rgba(0,0,0,.56);
+  --label3: rgba(0,0,0,.32);
+  --sep: rgba(0,0,0,.09);
+  --fill: rgba(0,0,0,.045);
+  --fill2: rgba(0,0,0,.08);
+  --material: rgba(246,246,248,.72);
+  --material-solid: #f4f4f6;
+  --material-edge: rgba(0,0,0,.16);
+  --material-hi: rgba(255,255,255,.7);
+  --group: rgba(255,255,255,.58);
+  --accent: #007aff;
+  --accent-text: #0066d6;
+  --green: #1d9f46;
+  --green-fill: rgba(52,199,89,.15);
+  --red: #d93126;
+  --red-fill: rgba(255,59,48,.12);
+  --orange: #c96a00;
+  --orange-fill: rgba(255,149,0,.15);
+  --gray: #7c7c82;
+  --gray-fill: rgba(120,120,128,.12);
+  --switch-off: rgba(0,0,0,.13);
+  --knob: #fff;
+  --seg-sel: #fff;
+  --seg-sel-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.14);
+  --shadow-pop: 0 0 0 .5px rgba(0,0,0,.2), 0 22px 60px rgba(0,0,0,.26), 0 6px 16px rgba(0,0,0,.12);
+  --menubar: rgba(255,255,255,.42);
+  --menubar-text: rgba(0,0,0,.85);
+  --wall:
+    radial-gradient(55% 75% at 12% 18%, #8fbcff 0, transparent 62%),
+    radial-gradient(45% 65% at 88% 24%, #f6b0d3 0, transparent 62%),
+    radial-gradient(65% 85% at 62% 104%, #86e0cd 0, transparent 62%),
+    radial-gradient(40% 50% at 40% 40%, #c9b8ff 0, transparent 70%),
+    linear-gradient(160deg, #c4d4f6, #ead8ef);
+  --bgwin: rgba(255,255,255,.9);
+  --input: rgba(255,255,255,.75);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #161618;
+    --page-raised: #1f1f22;
+    --label: rgba(255,255,255,.9);
+    --label2: rgba(255,255,255,.58);
+    --label3: rgba(255,255,255,.3);
+    --sep: rgba(255,255,255,.09);
+    --fill: rgba(255,255,255,.06);
+    --fill2: rgba(255,255,255,.11);
+    --material: rgba(36,36,40,.66);
+    --material-solid: #2a2a2e;
+    --material-edge: rgba(0,0,0,.6);
+    --material-hi: rgba(255,255,255,.14);
+    --group: rgba(255,255,255,.05);
+    --accent: #0a84ff;
+    --accent-text: #4aa3ff;
+    --green: #30d158;
+    --green-fill: rgba(48,209,88,.15);
+    --red: #ff5a50;
+    --red-fill: rgba(255,69,58,.16);
+    --orange: #ffa62b;
+    --orange-fill: rgba(255,159,10,.16);
+    --gray: #98989f;
+    --gray-fill: rgba(150,150,160,.14);
+    --switch-off: rgba(255,255,255,.17);
+    --knob: #f2f2f2;
+    --seg-sel: rgba(255,255,255,.22);
+    --seg-sel-shadow: 0 1px 2px rgba(0,0,0,.3);
+    --shadow-pop: 0 0 0 .5px rgba(0,0,0,.7), 0 22px 60px rgba(0,0,0,.55), 0 6px 16px rgba(0,0,0,.3);
+    --menubar: rgba(20,20,26,.38);
+    --menubar-text: rgba(255,255,255,.92);
+    --wall:
+      radial-gradient(55% 75% at 12% 18%, #1f3f9a 0, transparent 62%),
+      radial-gradient(45% 65% at 88% 24%, #6a2a72 0, transparent 62%),
+      radial-gradient(65% 85% at 62% 104%, #0d5a56 0, transparent 62%),
+      radial-gradient(40% 50% at 40% 40%, #3b2a8a 0, transparent 70%),
+      linear-gradient(160deg, #0c1230, #1b1030);
+    --bgwin: rgba(44,44,48,.92);
+    --input: rgba(0,0,0,.22);
+  }
+}
+:root[data-theme="dark"] {
+  --page: #161618;
+  --page-raised: #1f1f22;
+  --label: rgba(255,255,255,.9);
+  --label2: rgba(255,255,255,.58);
+  --label3: rgba(255,255,255,.3);
+  --sep: rgba(255,255,255,.09);
+  --fill: rgba(255,255,255,.06);
+  --fill2: rgba(255,255,255,.11);
+  --material: rgba(36,36,40,.66);
+  --material-solid: #2a2a2e;
+  --material-edge: rgba(0,0,0,.6);
+  --material-hi: rgba(255,255,255,.14);
+  --group: rgba(255,255,255,.05);
+  --accent: #0a84ff;
+  --accent-text: #4aa3ff;
+  --green: #30d158;
+  --green-fill: rgba(48,209,88,.15);
+  --red: #ff5a50;
+  --red-fill: rgba(255,69,58,.16);
+  --orange: #ffa62b;
+  --orange-fill: rgba(255,159,10,.16);
+  --gray: #98989f;
+  --gray-fill: rgba(150,150,160,.14);
+  --switch-off: rgba(255,255,255,.17);
+  --knob: #f2f2f2;
+  --seg-sel: rgba(255,255,255,.22);
+  --seg-sel-shadow: 0 1px 2px rgba(0,0,0,.3);
+  --shadow-pop: 0 0 0 .5px rgba(0,0,0,.7), 0 22px 60px rgba(0,0,0,.55), 0 6px 16px rgba(0,0,0,.3);
+  --menubar: rgba(20,20,26,.38);
+  --menubar-text: rgba(255,255,255,.92);
+  --wall:
+    radial-gradient(55% 75% at 12% 18%, #1f3f9a 0, transparent 62%),
+    radial-gradient(45% 65% at 88% 24%, #6a2a72 0, transparent 62%),
+    radial-gradient(65% 85% at 62% 104%, #0d5a56 0, transparent 62%),
+    radial-gradient(40% 50% at 40% 40%, #3b2a8a 0, transparent 70%),
+    linear-gradient(160deg, #0c1230, #1b1030);
+  --bgwin: rgba(44,44,48,.92);
+  --input: rgba(0,0,0,.22);
+}
+
+/* ===== Page ===== */
+* { box-sizing: border-box; }
+html { -webkit-font-smoothing: antialiased; }
+body {
+  margin: 0; font: 13px/1.38 var(--font); color: var(--label); background: var(--page);
+  transition: background-color .3s, color .3s;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: default; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; border-radius: 6px; }
+[hidden] { display: none !important; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 24px;
+  padding: 10px 28px; background: color-mix(in srgb, var(--page) 80%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  border-bottom: .5px solid var(--sep);
+}
+.topbar .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
+.topbar .brand svg { width: 22px; height: 22px; }
+.topbar nav { display: flex; gap: 4px; flex: 1; }
+.topbar nav a { color: var(--label2); text-decoration: none; padding: 4px 9px; border-radius: 6px; }
+.topbar nav a:hover { background: var(--fill); color: var(--label); }
+
+main { max-width: 1140px; margin: 0 auto; padding: 8px 28px 80px; }
+.sect { padding-top: 48px; }
+.sect h2 { font: 600 22px/1.2 var(--font-display); letter-spacing: -.01em; margin: 0 0 6px; }
+.sect > p.lead { margin: 0 0 18px; color: var(--label2); max-width: 68ch; font-size: 13px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 14px; }
+.controls .label { color: var(--label2); font-size: 12px; margin-right: 6px; }
+.ctl-group { display: flex; align-items: center; }
+
+/* Segmented control */
+.seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--fill2); gap: 0; position: relative; }
+.seg button {
+  border: 0; background: transparent; padding: 3px 11px; border-radius: 6px; font-size: 12px; font-weight: 500;
+  color: var(--label); position: relative; transition: background-color .18s, box-shadow .18s; white-space: nowrap;
+}
+.seg button[aria-checked="true"] { background: var(--seg-sel); box-shadow: var(--seg-sel-shadow); }
+.seg button:not([aria-checked="true"]):hover { background: var(--fill); }
+.seg.small button { padding: 2px 10px; font-size: 12px; }
+
+.pill-btn {
+  border: 0; background: var(--fill2); padding: 4px 11px; border-radius: 7px; font-size: 12px; font-weight: 500;
+  transition: background-color .15s;
+}
+.pill-btn:hover { background: color-mix(in srgb, var(--label) 14%, transparent); }
+
+/* ===== Desktop scene ===== */
+.desktop {
+  position: relative; height: 640px; border-radius: 14px; overflow: hidden; background: var(--wall);
+  box-shadow: 0 0 0 .5px var(--sep), 0 12px 40px rgba(0,0,0,.12); isolation: isolate;
+  user-select: none; -webkit-user-select: none;
+}
+.desktop::before { /* soft grain-free blur blobs to give vibrancy something to show */
+  content: ""; position: absolute; inset: -40px; z-index: -1;
+  background:
+    radial-gradient(18% 22% at 72% 36%, color-mix(in srgb, #ffd36e 70%, transparent) 0, transparent 70%),
+    radial-gradient(14% 18% at 90% 62%, color-mix(in srgb, #5fd0ff 70%, transparent) 0, transparent 70%);
+  filter: blur(30px); opacity: .7;
+}
+.menubar {
+  position: absolute; inset: 0 0 auto 0; height: 24px; display: flex; align-items: center; padding: 0 10px;
+  background: var(--menubar); color: var(--menubar-text); font-size: 13px; z-index: 5;
+  backdrop-filter: blur(30px) saturate(1.8); -webkit-backdrop-filter: blur(30px) saturate(1.8);
+}
+.menubar .left { display: flex; gap: 18px; align-items: center; flex: 1; padding-left: 6px; }
+.menubar .left b { font-weight: 700; }
+.menubar .right { display: flex; gap: 4px; align-items: center; }
+.mb-item { height: 22px; min-width: 26px; padding: 0 5px; display: grid; place-items: center; border-radius: 5px; border: 0; background: none; color: inherit; }
+.mb-item svg { width: 16px; height: 16px; display: block; }
+.mb-item.tray svg { width: 18px; height: 18px; }
+.mb-item.active { background: color-mix(in srgb, var(--menubar-text) 16%, transparent); }
+.mb-clock { padding: 0 6px; font-variant-numeric: tabular-nums; }
+.tray .tg { display: none; }
+.tray[data-kind="protected"] .tg-protected,
+.tray[data-kind="blocked"] .tg-blocked,
+.tray[data-kind="off"] .tg-off { display: block; }
+
+.bgwin {
+  position: absolute; top: 110px; width: 460px; height: 330px; border-radius: 11px; background: var(--bgwin);
+  box-shadow: 0 0 0 .5px rgba(0,0,0,.15), 0 16px 40px rgba(0,0,0,.18); padding: 40px 28px 20px; overflow: hidden;
+}
+.bgwin::before { content: ""; position: absolute; top: 12px; left: 14px; width: 52px; height: 12px;
+  background: radial-gradient(circle 6px at 6px 6px, #ff5f57 98%, transparent), radial-gradient(circle 6px at 26px 6px, #febc2e 98%, transparent), radial-gradient(circle 6px at 46px 6px, #28c840 98%, transparent); }
+.bgwin i { display: block; height: 10px; border-radius: 5px; background: var(--fill2); margin: 0 0 14px; }
+.bgwin i.h { height: 18px; width: 52%; background: color-mix(in srgb, var(--accent) 45%, transparent); margin-bottom: 22px; }
+.scene-hint { position: absolute; left: 20px; bottom: 16px; font-size: 12px; color: var(--label2);
+  background: var(--material); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 5px 10px; border-radius: 8px; }
+
+/* ===== Popover / window material ===== */
+.panel {
+  width: 360px; height: 560px; border-radius: 12px; background: var(--material);
+  backdrop-filter: blur(36px) saturate(1.9); -webkit-backdrop-filter: blur(36px) saturate(1.9);
+  box-shadow: var(--shadow-pop), inset 0 .5px 0 var(--material-hi);
+  overflow: hidden; position: absolute; color: var(--label);
+}
+.popover { top: 30px; transform-origin: calc(100% - 22px) -6px;
+  transition: opacity .16s ease, transform .24s var(--ease-pop); }
+.popover:not(.open) { opacity: 0; transform: scale(.95) translateY(-6px); pointer-events: none; transition-duration: .12s, .16s; }
+
+.views { position: absolute; inset: 0; }
+.view { position: absolute; inset: 0; display: flex; flex-direction: column;
+  transition: transform .34s var(--ease), opacity .26s ease; }
+.view.sub { transform: translateX(100%); opacity: 0; pointer-events: none; }
+.view.sub.on { transform: none; opacity: 1; pointer-events: auto; }
+.view.main.away { transform: translateX(-28%); opacity: 0; pointer-events: none; }
+
+/* status card */
+.status {
+  --tone: var(--green); --tone-fill: var(--green-fill);
+  margin: 10px 10px 4px; padding: 12px 12px 12px; border-radius: 11px;
+  background: var(--tone-fill); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--tone) 28%, transparent);
+  transition: background-color .4s ease, box-shadow .4s ease;
+}
+.status[data-tone="red"] { --tone: var(--red); --tone-fill: var(--red-fill); }
+.status[data-tone="orange"] { --tone: var(--orange); --tone-fill: var(--orange-fill); }
+.status[data-tone="gray"] { --tone: var(--gray); --tone-fill: var(--gray-fill); }
+.st-row { display: flex; align-items: center; gap: 11px; }
+.st-glyph { width: 34px; height: 34px; position: relative; flex: none; color: var(--tone); transition: color .4s ease; }
+.st-glyph svg, .st-glyph .spinner { position: absolute; inset: 0; width: 34px; height: 34px;
+  transition: opacity .25s ease, transform .35s var(--ease-pop); opacity: 0; transform: scale(.7); }
+.st-glyph[data-kind="protected"] .sg-protected,
+.st-glyph[data-kind="blocked"] .sg-blocked,
+.st-glyph[data-kind="off"] .sg-off,
+.st-glyph[data-kind="checking"] .spinner { opacity: 1; transform: none; }
+.spinner { border-radius: 50%; }
+.spinner::before { content: ""; position: absolute; inset: 5px; border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--tone) 25%, transparent); border-top-color: var(--tone);
+  animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.st-text { flex: 1; min-width: 0; }
+.st-title { font: 600 17px/1.2 var(--font-display); letter-spacing: -.01em; }
+.st-sub { color: var(--label); opacity: .82; margin-top: 1px; }
+.swapable { transition: opacity .14s ease, transform .14s ease; }
+.swap { opacity: 0 !important; transform: translateY(3px); }
+.power {
+  width: 30px; height: 30px; border-radius: 50%; border: 0; flex: none; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone);
+  transition: background-color .3s, color .3s, transform .12s;
+}
+.power:hover { background: color-mix(in srgb, var(--tone) 26%, transparent); }
+.power:active { transform: scale(.92); }
+.power svg { width: 15px; height: 15px; }
+.collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s var(--ease); }
+.collapse.show { grid-template-rows: 1fr; }
+.collapse > div { overflow: hidden; min-height: 0; }
+.st-meta { display: grid; grid-template-columns: 1.25fr .8fr 1fr; gap: 8px; padding-top: 11px; margin-top: 11px;
+  border-top: .5px solid color-mix(in srgb, var(--tone) 22%, transparent); }
+.st-meta .k { display: block; font-size: 11px; color: var(--label2); }
+.st-meta .v { display: block; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-help { padding-top: 10px; display: flex; align-items: center; gap: 10px; }
+.st-help p { margin: 0; flex: 1; font-size: 12px; color: var(--label2); }
+.btn-push {
+  border: 0; border-radius: 6px; padding: 4px 11px; font-size: 12px; font-weight: 500; white-space: nowrap;
+  background: var(--accent); color: #fff; box-shadow: 0 .5px 1px rgba(0,0,0,.2), inset 0 .5px 0 rgba(255,255,255,.25);
+  transition: filter .15s, transform .1s;
+}
+.btn-push:hover { filter: brightness(1.06); }
+.btn-push:active { transform: scale(.97); }
+.btn-push:disabled { background: var(--fill2); color: var(--label3); box-shadow: none; }
+.btn-push.danger { background: var(--red); }
+
+/* main scroll */
+.scroll { flex: 1; overflow-y: auto; padding: 4px 10px 10px; scrollbar-width: thin; }
+.group-label { font-size: 11px; font-weight: 600; color: var(--label2); padding: 10px 8px 5px; }
+.group { background: var(--group); border-radius: 9px; box-shadow: inset 0 0 0 .5px var(--sep); }
+.row { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 5px 10px; position: relative; }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 42px; right: 0; border-top: .5px solid var(--sep); }
+.row.plain + .row.plain::before, .group.settings .row + .row::before { left: 10px; }
+.row .name { flex: 1; min-width: 0; }
+.row .note { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--label2); margin-top: 1px; }
+.row .note svg { width: 11px; height: 11px; flex: none; }
+.row.link { width: 100%; border: 0; background: none; text-align: left; border-radius: 0 0 9px 9px; }
+.row.link:hover { background: var(--fill); }
+.row .count { color: var(--label2); font-variant-numeric: tabular-nums; }
+.chev { width: 7px; height: 12px; color: var(--label3); }
+.tile { width: 22px; height: 22px; border-radius: 6px; flex: none; display: grid; place-items: center;
+  background: var(--fill2); color: var(--label); }
+.tile svg { width: 15px; height: 15px; }
+
+/* switch */
+.switch { width: 32px; height: 18px; border-radius: 9px; border: 0; padding: 0; flex: none; position: relative;
+  background: var(--switch-off); transition: background-color .22s ease; }
+.switch::after { content: ""; position: absolute; top: 1.5px; left: 1.5px; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--knob); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.25);
+  transition: transform .24s var(--ease-pop); }
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(14px); }
+.switch:active::after { width: 18px; }
+.switch[aria-checked="true"]:active::after { transform: translateX(11px); }
+
+/* chips */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 4px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px 0 9px; border-radius: 13px;
+  background: var(--group); box-shadow: inset 0 0 0 .5px var(--sep); font-size: 12px; }
+.chip .flag { font-size: 14px; line-height: 1; }
+.chip .x { width: 18px; height: 18px; border-radius: 50%; border: 0; background: transparent; display: grid; place-items: center; color: var(--label2); }
+.chip .x:hover { background: var(--fill2); color: var(--label); }
+.chip .x svg { width: 8px; height: 8px; }
+.chip.add { padding: 0 11px; border: 0; background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent-text); font-weight: 500; }
+.chip.add:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.chip.current { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 55%, transparent); }
+.chip.pop { animation: pop .38s var(--ease-pop); }
+.chip.leaving { transition: opacity .16s, transform .16s; opacity: 0; transform: scale(.8); }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+.empty-note { font-size: 12px; color: var(--label2); padding: 2px 6px 6px; }
+
+/* footer */
+.footer { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-top: .5px solid var(--sep); }
+.foot-btn { border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; color: var(--label); }
+.foot-btn:hover { background: var(--fill2); }
+.foot-btn svg { width: 15px; height: 15px; color: var(--label2); }
+.foot-btn kbd { font: inherit; color: var(--label3); font-size: 12px; }
+
+/* sub views */
+.sub-head { display: grid; grid-template-columns: 80px 1fr 80px; align-items: center; height: 44px; padding: 0 6px; border-bottom: .5px solid var(--sep); }
+.sub-head .title { text-align: center; font-weight: 600; }
+.back { border: 0; background: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 6px; color: var(--accent-text); justify-self: start; }
+.back:hover { background: var(--fill); }
+.back svg { width: 7px; height: 12px; }
+.sub-body { flex: 1; overflow-y: auto; padding: 12px 12px; }
+.cap { color: var(--label2); font-size: 12px; margin: 0 4px 10px; }
+
+/* domain editor */
+.dlist { background: var(--input); border-radius: 9px; box-shadow: inset 0 0 0 .5px var(--sep); padding: 4px 0; counter-reset: ln; }
+.dline { display: flex; align-items: center; gap: 2px; padding: 0 6px 0 0; position: relative; counter-increment: ln; }
+.dline::before { content: counter(ln); width: 26px; text-align: right; padding-right: 8px; color: var(--label3); font: 11px/1 ui-monospace, "SF Mono", Menlo, monospace; flex: none; }
+.dline input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 6px 4px; font: 12.5px/1.2 ui-monospace, "SF Mono", Menlo, monospace; outline: none; border-radius: 4px; }
+.dline input:focus { background: var(--fill); }
+.dline .x { opacity: 0; border: 0; background: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: var(--label2); }
+.dline:hover .x, .dline:focus-within .x { opacity: 1; }
+.dline .x:hover { background: var(--fill2); }
+.dline .x svg { width: 8px; height: 8px; }
+.dline.bad { background: var(--red-fill); }
+.dline.bad::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2.5px; background: var(--red); border-radius: 2px; }
+.dline.bad input { text-decoration: underline wavy var(--red); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.derr { display: flex; gap: 6px; align-items: flex-start; font-size: 11.5px; color: var(--red); padding: 3px 10px 7px 34px; background: var(--red-fill); }
+.derr svg { width: 12px; height: 12px; flex: none; margin-top: 1px; }
+.dadd { display: flex; gap: 6px; margin-top: 10px; }
+.field { flex: 1; border: 0; border-radius: 7px; padding: 5px 9px; background: var(--input); box-shadow: inset 0 0 0 .5px var(--sep), inset 0 1px 1px rgba(0,0,0,.04); outline: none; }
+.field:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent), inset 0 0 0 .5px var(--accent); }
+.dsum { margin: 10px 4px 0; font-size: 12px; color: var(--label2); display: flex; align-items: center; gap: 6px; }
+.dsum .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.dsum.has-bad .dot { background: var(--red); }
+
+/* country list */
+.search { position: relative; margin: 0 0 10px; }
+.search svg { position: absolute; left: 9px; top: 50%; translate: 0 -50%; width: 13px; height: 13px; color: var(--label2); }
+.search .field { width: 100%; padding-left: 28px; }
+.clist { background: var(--group); border-radius: 9px; box-shadow: inset 0 0 0 .5px var(--sep); }
+.crow { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; min-height: 34px; padding: 5px 10px; position: relative; }
+.crow + .crow::before { content: ""; position: absolute; top: 0; left: 40px; right: 0; border-top: .5px solid var(--sep); }
+.crow:first-child { border-radius: 9px 9px 0 0; } .crow:last-child { border-radius: 0 0 9px 9px; }
+.crow:not(:disabled):hover { background: var(--fill); }
+.crow:disabled { color: var(--label2); }
+.crow .flag { font-size: 18px; width: 20px; text-align: center; line-height: 1; }
+.crow .nm { flex: 1; }
+.crow .code { color: var(--label3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.badge { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 5px; background: var(--green-fill); color: var(--green); }
+.badge.muted { background: var(--fill2); color: var(--label2); font-weight: 500; }
+.crow .check { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--label3); flex: none; transition: background-color .15s; }
+.crow .check svg { width: 10px; height: 10px; color: #fff; opacity: 0; }
+.crow[aria-checked="true"] .check { background: var(--accent); box-shadow: none; }
+.crow[aria-checked="true"] .check svg { opacity: 1; }
+.list-divider { font-size: 11px; color: var(--label2); font-weight: 600; padding: 12px 8px 5px; }
+
+/* settings sheet */
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.18); opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 3; }
+.dim.on { opacity: 1; pointer-events: auto; }
+.sheet { position: absolute; left: 8px; right: 8px; top: 0; z-index: 4; border-radius: 0 0 12px 12px; background: var(--material-solid);
+  box-shadow: 0 12px 36px rgba(0,0,0,.28), 0 0 0 .5px var(--material-edge); padding: 0 12px 14px;
+  transform: translateY(-104%); transition: transform .36s var(--ease); }
+.sheet.on { transform: none; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; height: 46px; }
+.sheet-head .title { font: 600 15px var(--font-display); }
+.group.settings { background: var(--group); }
+.group.settings .row { min-height: 40px; }
+.about { display: flex; align-items: center; gap: 12px; padding: 10px; }
+.about svg { width: 40px; height: 40px; flex: none; }
+.about .nm { font-weight: 600; }
+.about .ver { font-size: 12px; color: var(--label2); }
+.status-dot { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--label2); }
+.status-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.row-btn { width: 100%; border: 0; background: none; text-align: left; padding: 10px; border-radius: 9px; color: var(--red); }
+.row-btn:hover { background: var(--fill); }
+.confirm { padding: 10px; }
+.confirm p { margin: 0 0 10px; font-size: 12px; color: var(--label2); }
+.confirm strong { display: block; color: var(--label); font-size: 13px; margin-bottom: 2px; }
+.confirm .btns { display: flex; justify-content: flex-end; gap: 8px; }
+.btn-plain { border: 0; border-radius: 6px; padding: 4px 11px; font-size: 12px; font-weight: 500; background: var(--fill2); }
+.btn-plain:hover { background: color-mix(in srgb, var(--label) 14%, transparent); }
+.btn-link { border: 0; background: none; color: var(--accent-text); padding: 4px 6px; border-radius: 6px; font-weight: 500; }
+.btn-link:hover { background: var(--fill); }
+.mt { margin-top: 10px; }
+.foot-cap { font-size: 11.5px; color: var(--label2); padding: 6px 10px 0; }
+
+/* toast inside popover */
+.toast { position: absolute; left: 50%; bottom: 52px; translate: -50% 0; background: var(--material-solid); padding: 6px 12px; border-radius: 8px;
+  font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.2), 0 0 0 .5px var(--material-edge); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .25s var(--ease); pointer-events: none; white-space: nowrap; z-index: 6; }
+.toast.on { opacity: 1; transform: none; }
+
+/* ===== Onboarding ===== */
+.ob { left: 50%; top: 50%; translate: -50% -46%; }
+.ob-steps { position: absolute; inset: 0 0 46px 0; }
+.ob-step { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 18px 22px 8px;
+  transition: transform .4s var(--ease), opacity .3s ease; }
+.ob-step.after { transform: translateX(40px); opacity: 0; pointer-events: none; }
+.ob-step.before { transform: translateX(-40px); opacity: 0; pointer-events: none; }
+.ob-top { height: 26px; display: flex; align-items: center; margin-left: -8px; }
+.ob h3 { font: 600 20px/1.2 var(--font-display); letter-spacing: -.01em; margin: 6px 0 6px; }
+.ob p.body { margin: 0 0 14px; color: var(--label2); }
+.ob .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.ob .center p.body { max-width: 34ch; }
+.ob .hero-icon { width: 112px; height: 112px; margin-bottom: 10px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.18)); }
+.ob .grow { flex: 1; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.ob .actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; align-items: center; }
+.ob .actions .note { flex: 1; font-size: 12px; color: var(--label2); }
+.btn-lg { padding: 6px 16px; font-size: 13px; border-radius: 7px; }
+.ob-dots { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; display: flex; gap: 7px; align-items: center; justify-content: center; border-top: .5px solid var(--sep); }
+.ob-dots span { width: 7px; height: 7px; border-radius: 4px; background: var(--label3); transition: width .3s var(--ease), background-color .3s; }
+.ob-dots span.on { width: 20px; background: var(--accent); }
+.ob-dots span.done { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.ob-dots[data-complete] span { background: var(--green); width: 7px; }
+.helper-art { width: 92px; height: 92px; margin-bottom: 8px; color: var(--accent); }
+.pw-note { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 10px 12px; border-radius: 9px; background: var(--group); box-shadow: inset 0 0 0 .5px var(--sep); margin-top: 6px; font-size: 12px; }
+.pw-note svg { width: 18px; height: 18px; flex: none; color: var(--label2); margin-top: 1px; }
+.progress { display: flex; align-items: center; gap: 8px; color: var(--label2); font-size: 12px; }
+.progress .mini-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--fill2); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+.done-art { width: 96px; height: 96px; color: var(--green); margin-bottom: 6px; }
+.done-art.play { animation: pop .6s var(--ease-pop); }
+.summary { width: 100%; text-align: left; margin-top: 12px; }
+.summary .row { min-height: 36px; }
+.summary .row::before { left: 10px !important; }
+.summary .k { color: var(--label2); flex: 1; }
+.summary .v { text-align: right; }
+
+/* ===== Icons section ===== */
+.icon-layout { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: stretch; }
+.big-tile { border-radius: 14px; padding: 24px; display: grid; place-items: center; position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #f5f5f7 0 50%, #1c1c1e 50% 100%); box-shadow: 0 0 0 .5px var(--sep); }
+.big-tile svg { width: 512px; height: 512px; display: block; }
+.cap-chip { position: absolute; left: 14px; top: 12px; font-size: 11.5px; color: rgba(0,0,0,.6); background: rgba(255,255,255,.7); padding: 2px 8px; border-radius: 6px; }
+.size-panels { display: grid; grid-template-rows: 1fr 1fr; gap: 16px; }
+.size-panel { border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 0 0 .5px var(--sep); }
+.size-panel.light { background: #f5f5f7; color: rgba(0,0,0,.85); }
+.size-panel.dark { background: #1c1c1e; color: rgba(255,255,255,.88); }
+.size-panel .ttl { font-size: 12px; opacity: .6; }
+.sizes { display: flex; align-items: flex-end; gap: 34px; }
+.sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.sizes figcaption { font-size: 11px; opacity: .55; font-variant-numeric: tabular-nums; }
+.sizes svg { display: block; }
+
+.tray-demo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.tray-card { border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 .5px var(--sep); }
+.tray-card .bar { height: 24px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 10px; font-size: 13px; }
+.tray-card.light .bar { background: rgba(246,246,248,.92); color: rgba(0,0,0,.85); }
+.tray-card.dark .bar { background: rgba(30,30,34,.92); color: rgba(255,255,255,.92); }
+.tray-card .stage { padding: 18px 18px 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tray-card.light .stage { background: linear-gradient(160deg, #c4d4f6, #ead8ef); color: rgba(0,0,0,.85); }
+.tray-card.dark .stage { background: linear-gradient(160deg, #0c1230, #1b1030); color: rgba(255,255,255,.9); }
+.tray-card .one { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; }
+.tray-card .one .mini { height: 24px; padding: 0 8px; display: grid; place-items: center; border-radius: 6px; }
+.tray-card.light .one .mini { background: rgba(246,246,248,.92); }
+.tray-card.dark .one .mini { background: rgba(30,30,34,.92); }
+.tray-card .one .mini svg { width: 18px; height: 18px; }
+.tray-card .one .zoom svg { width: 72px; height: 72px; }
+.tray-card .one .lbl { opacity: .7; }
+.tray-card .bar .mb-item svg { width: 16px; height: 16px; }
+.tray-card .bar .mb-item.tray svg { width: 18px; height: 18px; }
+
+/* ===== DMG ===== */
+.dmg-stage { height: 560px; display: grid; place-items: center; }
+.finder { width: 660px; border-radius: 11px; overflow: hidden; box-shadow: 0 0 0 .5px rgba(0,0,0,.3), 0 24px 70px rgba(0,0,0,.35); background: #fff; }
+.finder .titlebar { height: 28px; display: flex; align-items: center; padding: 0 12px; position: relative; background: #ececec; border-bottom: .5px solid rgba(0,0,0,.12); color: rgba(0,0,0,.8); }
+.finder .lights { display: flex; gap: 8px; }
+.finder .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.15); }
+.finder .titlebar .t { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; font-size: 13px; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.finder .titlebar .t svg { width: 16px; height: 16px; }
+.finder .art { width: 660px; height: 400px; display: block; }
+
+/* ===== Misc ===== */
+.foot { margin-top: 56px; color: var(--label3); font-size: 12px; }
+@media (max-width: 900px) {
+  .icon-layout { grid-template-columns: 1fr; }
+  .big-tile svg { width: 300px; height: 300px; }
+  .tray-demo { grid-template-columns: 1fr; }
+  .topbar nav { display: none; }
+  .dmg-stage { overflow-x: auto; place-items: center start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  .spinner::before, .mini-spin { animation-duration: 1.6s !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Shared SVG definitions ===== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- App icon -->
+    <linearGradient id="ig-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d8bff"/>
+      <stop offset=".55" stop-color="#1f5fe0"/>
+      <stop offset="1" stop-color="#1238a8"/>
+    </linearGradient>
+    <radialGradient id="ig-glow" cx=".5" cy=".22" r=".75">
+      <stop offset="0" stop-color="#9fd0ff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#9fd0ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ig-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".28"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ig-shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d7e2f4"/>
+    </linearGradient>
+    <linearGradient id="ig-shield-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#a9bcdf"/>
+    </linearGradient>
+    <linearGradient id="ig-globe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f7af5"/>
+      <stop offset="1" stop-color="#1647b8"/>
+    </linearGradient>
+    <clipPath id="ig-clip"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <clipPath id="ig-globe-clip"><circle cx="512" cy="522" r="136"/></clipPath>
+    <filter id="ig-drop" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".28"/>
+    </filter>
+    <filter id="ig-shield-shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#04154f" flood-opacity=".5"/>
+    </filter>
+
+    <symbol id="appicon" viewBox="0 0 1024 1024">
+      <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ig-bg)" filter="url(#ig-drop)"/>
+      <g clip-path="url(#ig-clip)">
+        <rect x="100" y="100" width="824" height="824" fill="url(#ig-glow)"/>
+        <!-- faint orbit / latitude rings behind the shield -->
+        <g fill="none" stroke="#fff" stroke-opacity=".11" stroke-width="5">
+          <circle cx="512" cy="540" r="380"/>
+          <ellipse cx="512" cy="540" rx="380" ry="130"/>
+          <ellipse cx="512" cy="540" rx="150" ry="380"/>
+        </g>
+        <rect x="100" y="100" width="824" height="412" fill="url(#ig-sheen)"/>
+      </g>
+      <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="4"/>
+      <!-- shield -->
+      <g filter="url(#ig-shield-shadow)">
+        <path d="M512 226 C585 276 652 296 736 300 V516 C736 662 642 764 512 816 C382 764 288 662 288 516 V300 C372 296 439 276 512 226 Z" fill="url(#ig-shield-edge)"/>
+        <path d="M512 248 C579 293 640 312 716 316 V516 C716 648 632 742 512 792 C392 742 308 648 308 516 V316 C384 312 445 293 512 248 Z" fill="url(#ig-shield)"/>
+      </g>
+      <!-- globe inside shield -->
+      <circle cx="512" cy="522" r="136" fill="url(#ig-globe)"/>
+      <g clip-path="url(#ig-globe-clip)" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="13">
+        <ellipse cx="512" cy="522" rx="58" ry="136"/>
+        <line x1="376" y1="522" x2="648" y2="522"/>
+        <path d="M384 460 C440 478 584 478 640 460"/>
+        <path d="M384 584 C440 566 584 566 640 584"/>
+      </g>
+      <circle cx="512" cy="522" r="136" fill="none" stroke="#0e3591" stroke-opacity=".35" stroke-width="4"/>
+      <ellipse cx="470" cy="452" rx="70" ry="34" fill="#fff" fill-opacity=".16" transform="rotate(-24 470 452)"/>
+    </symbol>
+
+    <!-- Simplified variant for 16 and 32 px: bigger shield, fewer, thicker lines -->
+    <symbol id="appicon-small" viewBox="0 0 1024 1024">
+      <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ig-bg)"/>
+      <rect x="100" y="100" width="824" height="412" rx="185" fill="url(#ig-sheen)" clip-path="url(#ig-clip)"/>
+      <path d="M512 196 C600 256 682 278 784 282 V516 C784 690 672 808 512 868 C352 808 240 690 240 516 V282 C342 278 424 256 512 196 Z" fill="url(#ig-shield)"/>
+      <circle cx="512" cy="530" r="172" fill="url(#ig-globe)"/>
+      <g fill="none" stroke="#fff" stroke-width="34">
+        <ellipse cx="512" cy="530" rx="70" ry="160"/>
+        <line x1="350" y1="530" x2="674" y2="530"/>
+      </g>
+    </symbol>
+
+    <!-- Tray template glyphs (monochrome, tinted by macOS) -->
+    <mask id="m-check" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M8.4 12.1 L10.9 14.6 L15.8 9.5" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+    <mask id="m-excl" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="#fff"/>
+      <path d="M12 7.6 V12.6" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="12" cy="15.9" r="1.35" fill="#000"/>
+    </mask>
+    <symbol id="tray-protected" viewBox="0 0 24 24">
+      <path d="M12 2.6 C14.6 4.4 17 5.2 19.6 5.4 V11.4 C19.6 16 16.5 19.6 12 21.4 C7.5 19.6 4.4 16 4.4 11.4 V5.4 C7 5.2 9.4 4.4 12 2.6 Z" fill="currentColor" mask="url(#m-check)"/>
+    </symbol>
+    <symbol id="tray-blocked" viewBox="0 0 24 24">
+      <path d="M12 2.6 C14.6 4.4 17 5.2 19.6 5.4 V11.4 C19.6 16 16.5 19.6 12 21.4 C7.5 19.6 4.4 16 4.4 11.4 V5.4 C7 5.2 9.4 4.4 12 2.6 Z" fill="currentColor" mask="url(#m-excl)"/>
+    </symbol>
+    <symbol id="tray-off" viewBox="0 0 24 24">
+      <path d="M12 3.5 C14.4 5.1 16.7 5.9 18.8 6.1 V11.4 C18.8 15.5 16 18.7 12 20.4 C8 18.7 5.2 15.5 5.2 11.4 V6.1 C7.3 5.9 9.6 5.1 12 3.5 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+
+    <!-- Service marks: original geometric marks drawn for this app, not third-party logos -->
+    <symbol id="mk-chatgpt" viewBox="0 0 24 24"><path d="M12 3.6 l7.2 4.2 v8.4 L12 20.4 l-7.2-4.2 V7.8 z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></symbol>
+    <symbol id="mk-claude" viewBox="0 0 24 24"><path d="M17.2 7.4 A6.6 6.6 0 1 0 17.2 16.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="17.6" cy="12" r="1.9" fill="currentColor"/></symbol>
+    <symbol id="mk-gemini" viewBox="0 0 24 24"><circle cx="9.3" cy="12" r="5.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="14.7" cy="12" r="5.2" fill="none" stroke="currentColor" stroke-width="1.9"/></symbol>
+    <symbol id="mk-copilot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.6 8.4 L13.2 13.2 L8.4 15.6 L10.8 10.8 Z" fill="currentColor"/></symbol>
+    <symbol id="mk-perplexity" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="5.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.8 14.8 L19.2 19.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="mk-grok" viewBox="0 0 24 24"><path d="M13.4 3.4 L6.2 13.4 H11.2 L10.4 20.6 L17.8 10.2 H12.6 Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></symbol>
+    <symbol id="mk-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><ellipse cx="12" cy="12" rx="3.4" ry="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 12 H20" stroke="currentColor" stroke-width="1.5"/></symbol>
+
+    <!-- UI glyphs -->
+    <symbol id="i-power" viewBox="0 0 16 16"><path d="M8 1.8 V7.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4.6 3.9 A5.4 5.4 0 1 0 11.4 3.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 7 12"><path d="M1 1 L6 6 L1 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 7 12"><path d="M6 1 L1 6 L6 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 8 8"><path d="M1 1 L7 7 M7 1 L1 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.2" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 5.3 V8.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="6" cy="3.6" r=".75" fill="currentColor"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 12 12"><path d="M6 1.2 L11.2 10.4 H.8 Z" fill="currentColor"/><path d="M6 4.6 V7.2" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><circle cx="6" cy="8.7" r=".7" fill="#fff"/></symbol>
+    <symbol id="i-search" viewBox="0 0 14 14"><circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.3 9.3 L12.6 12.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-tick" viewBox="0 0 10 10"><path d="M1.8 5.2 L4 7.4 L8.4 2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 16 16"><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4.5 H14 M2 11.5 H14"/></g><circle cx="5.5" cy="4.5" r="2" fill="var(--material-solid)" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="11.5" r="2" fill="var(--material-solid)" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 18 18"><rect x="3.5" y="8" width="11" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 8 V5.8 a3 3 0 0 1 6 0 V8" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 16 16"><path d="M1.6 6.2 a9.2 9.2 0 0 1 12.8 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3.9 8.6 a5.9 5.9 0 0 1 8.2 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M6.2 11 a2.6 2.6 0 0 1 3.6 0 L8 12.9 Z" fill="currentColor"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 16"><rect x="1" y="3.5" width="19" height="9" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".55"/><rect x="2.6" y="5.1" width="12.5" height="5.8" rx="1.4" fill="currentColor"/><path d="M21.4 6.6 v2.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".55"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="12.5" cy="5" r="1.2" fill="currentColor"/><rect x="1.5" y="9" width="13" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="3.5" cy="11" r="1.2" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="brand"><svg aria-hidden="true"><use href="#appicon"/></svg>Exit Guard UI mockup</div>
+  <nav aria-label="Sections">
+    <a href="#s-popover">Popover</a>
+    <a href="#s-onboarding">Onboarding</a>
+    <a href="#s-icons">Icons</a>
+    <a href="#s-dmg">Disk image</a>
+  </nav>
+  <div class="ctl-group"><span class="label">Appearance</span>
+    <div class="seg small" role="radiogroup" aria-label="Appearance" id="themeSeg">
+      <button role="radio" aria-checked="true" data-theme="auto">Auto</button>
+      <button role="radio" aria-checked="false" data-theme="light">Light</button>
+      <button role="radio" aria-checked="false" data-theme="dark">Dark</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ===================== 1. Popover ===================== -->
+<section class="sect" id="s-popover">
+  <h2>Menu bar popover</h2>
+  <p class="lead">What you see after clicking the shield in the menu bar. Flip the daemon state below. Everything inside the panel is clickable: toggles, the power button, country chips, custom domains and settings. Removing the current exit country blocks immediately; allowing it again restores protection.</p>
+  <div class="controls">
+    <div class="ctl-group"><span class="label">State</span>
+      <div class="seg" role="radiogroup" aria-label="Daemon state" id="scenarioSeg">
+        <button role="radio" aria-checked="true" data-sc="protected">Protected</button>
+        <button role="radio" aria-checked="false" data-sc="country">Blocked: country</button>
+        <button role="radio" aria-checked="false" data-sc="novpn">Blocked: no VPN</button>
+        <button role="radio" aria-checked="false" data-sc="off">Off</button>
+      </div>
+    </div>
+    <div class="ctl-group" style="gap:6px"><span class="label">Jump to</span>
+      <button class="pill-btn" data-jump="domains">Custom domains</button>
+      <button class="pill-btn" data-jump="add">Add country</button>
+      <button class="pill-btn" data-jump="settings">Settings</button>
+    </div>
+  </div>
+
+  <div class="desktop" id="desk">
+    <div class="menubar">
+      <div class="left"><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span>Help</span></div>
+      <div class="right">
+        <button class="mb-item tray active" id="tray" data-kind="protected" aria-label="Exit Guard" aria-expanded="true">
+          <svg class="tg tg-protected"><use href="#tray-protected"/></svg>
+          <svg class="tg tg-blocked"><use href="#tray-blocked"/></svg>
+          <svg class="tg tg-off"><use href="#tray-off"/></svg>
+        </button>
+        <span class="mb-item"><svg><use href="#i-wifi"/></svg></span>
+        <span class="mb-item"><svg style="width:24px"><use href="#i-battery"/></svg></span>
+        <span class="mb-item"><svg><use href="#i-cc"/></svg></span>
+        <span class="mb-clock">Sun 13 Dec 9:41</span>
+      </div>
+    </div>
+    <div class="bgwin" id="bgwin" aria-hidden="true"><i class="h"></i><i style="width:92%"></i><i style="width:84%"></i><i style="width:88%"></i><i style="width:60%"></i><i style="width:90%"></i><i style="width:76%"></i><i style="width:82%"></i></div>
+    <div class="scene-hint" id="sceneHint" hidden>Click the shield in the menu bar to reopen</div>
+
+    <div class="panel popover open" id="pop" role="dialog" aria-label="Exit Guard">
+      <div class="views">
+        <!-- main -->
+        <div class="view main" id="vMain">
+          <div class="status" id="status" data-tone="green" aria-live="polite">
+            <div class="st-row">
+              <div class="st-glyph" id="stGlyph" data-kind="protected">
+                <svg class="sg-protected"><use href="#tray-protected"/></svg>
+                <svg class="sg-blocked"><use href="#tray-blocked"/></svg>
+                <svg class="sg-off"><use href="#tray-off"/></svg>
+                <span class="spinner"></span>
+              </div>
+              <div class="st-text">
+                <div class="st-title swapable" id="stTitle">Protected</div>
+                <div class="st-sub swapable" id="stSub">Exit 🇬🇧 United Kingdom</div>
+              </div>
+              <button class="power" id="power" aria-pressed="true" aria-label="Turn protection off" title="Turn protection off"><svg><use href="#i-power"/></svg></button>
+            </div>
+            <div class="collapse" id="metaWrap"><div>
+              <div class="st-meta">
+                <div><span class="k">Exit IP</span><span class="v swapable" id="mIp">203.0.113.24</span></div>
+                <div><span class="k">Tunnel</span><span class="v swapable" id="mIf">utun4</span></div>
+                <div><span class="k">Last check</span><span class="v" id="mAgo">2 s ago</span></div>
+              </div>
+            </div></div>
+            <div class="collapse" id="helpWrap"><div>
+              <div class="st-help"><p class="swapable" id="stHelp"></p><button class="btn-push" id="stAction" hidden></button></div>
+            </div></div>
+          </div>
+
+          <div class="scroll">
+            <div class="group-label" id="lblSvc">Services</div>
+            <div class="group" id="svcList" role="list" aria-labelledby="lblSvc"></div>
+            <div class="group-label" id="lblCountries">Allowed countries</div>
+            <div class="chips" id="chips" aria-labelledby="lblCountries"></div>
+          </div>
+
+          <div class="footer">
+            <button class="foot-btn" id="openSettings"><svg><use href="#i-sliders"/></svg>Settings</button>
+            <button class="foot-btn" id="quit">Quit <kbd>⌘Q</kbd></button>
+          </div>
+        </div>
+
+        <!-- custom domains -->
+        <div class="view sub" id="vDomains" aria-label="Custom domains">
+          <div class="sub-head">
+            <button class="back" data-back><svg><use href="#i-back"/></svg>Back</button>
+            <div class="title">Custom domains</div><span></span>
+          </div>
+          <div class="sub-body">
+            <p class="cap">Sites listed here get the same protection as the services. One per line: a domain, an IP address or an IP range.</p>
+            <div class="dlist" id="dlist"></div>
+            <form class="dadd" id="daddForm">
+              <input class="field" id="dnew" placeholder="example.com" aria-label="New domain" autocomplete="off" spellcheck="false">
+              <button class="btn-plain" type="submit">Add</button>
+            </form>
+            <div class="dsum" id="dsum"><span class="dot"></span><span id="dsumText"></span></div>
+          </div>
+        </div>
+
+        <!-- add country -->
+        <div class="view sub" id="vAdd" aria-label="Add country">
+          <div class="sub-head">
+            <button class="back" data-back><svg><use href="#i-back"/></svg>Back</button>
+            <div class="title">Add country</div><span></span>
+          </div>
+          <div class="sub-body">
+            <div class="search"><svg><use href="#i-search"/></svg><input class="field" id="csearch" placeholder="Search by name or code" aria-label="Search countries" autocomplete="off" spellcheck="false"></div>
+            <div id="clistWrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- settings sheet -->
+      <div class="dim" id="dim"></div>
+      <div class="sheet" id="sheet" role="dialog" aria-label="Settings" aria-hidden="true">
+        <div class="sheet-head"><div class="title">Settings</div><button class="btn-push" id="sheetDone">Done</button></div>
+        <div class="group settings">
+          <div class="row plain"><span class="name">Launch at login</span><button class="switch" role="switch" aria-checked="true" aria-label="Launch at login" data-toggle></button></div>
+          <div class="row plain"><span class="name">Check interval</span>
+            <div class="seg small" role="radiogroup" aria-label="Check interval" id="intervalSeg">
+              <button role="radio" aria-checked="false" data-iv="3">3 s</button>
+              <button role="radio" aria-checked="true" data-iv="5">5 s</button>
+              <button role="radio" aria-checked="false" data-iv="10">10 s</button>
+            </div>
+          </div>
+        </div>
+        <div class="foot-cap">How often Exit Guard re-checks your VPN's exit country. Shorter catches changes sooner.</div>
+        <div class="group settings mt">
+          <div class="about"><svg aria-hidden="true"><use href="#appicon"/></svg>
+            <div style="flex:1"><div class="nm">Exit Guard</div><div class="ver">Version 1.0.0 (1)</div></div>
+            <span class="status-dot">Helper running</span>
+          </div>
+        </div>
+        <div class="group settings mt" id="uninstallBox">
+          <button class="row-btn" id="uninstallBtn">Uninstall Exit Guard…</button>
+          <div class="confirm" id="uninstallConfirm" hidden>
+            <p><strong>Uninstall Exit Guard?</strong>This removes the helper, its firewall rules and your settings. AI services will use your normal connection. You'll be asked for your Mac password.</p>
+            <div class="btns"><button class="btn-plain" id="uninstallCancel">Cancel</button><button class="btn-push danger" id="uninstallGo">Uninstall</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2. Onboarding ===================== -->
+<section class="sect" id="s-onboarding">
+  <h2>First launch</h2>
+  <p class="lead">Four steps in the same window style. Step 3 pre-selects the country your VPN exits from right now. Step 4 asks for the Mac password once, then shows the summary.</p>
+  <div class="controls">
+    <div class="ctl-group" style="gap:6px"><span class="label">Go to</span>
+      <button class="pill-btn" data-ob="0">Welcome</button>
+      <button class="pill-btn" data-ob="1">Services</button>
+      <button class="pill-btn" data-ob="2">Countries</button>
+      <button class="pill-btn" data-ob="3">Install helper</button>
+      <button class="pill-btn" data-ob="4">You're protected</button>
+    </div>
+  </div>
+  <div class="desktop" style="height:640px">
+    <div class="menubar">
+      <div class="left"><b>Exit Guard</b></div>
+      <div class="right">
+        <span class="mb-item tray" id="obTray" data-kind="off"><svg class="tg tg-protected"><use href="#tray-protected"/></svg><svg class="tg tg-blocked"><use href="#tray-blocked"/></svg><svg class="tg tg-off"><use href="#tray-off"/></svg></span>
+        <span class="mb-item"><svg><use href="#i-wifi"/></svg></span>
+        <span class="mb-item"><svg style="width:24px"><use href="#i-battery"/></svg></span>
+        <span class="mb-clock">Sun 13 Dec 9:41</span>
+      </div>
+    </div>
+    <div class="panel ob" role="dialog" aria-label="Set up Exit Guard">
+      <div class="ob-steps" id="obSteps">
+        <!-- 0 welcome -->
+        <div class="ob-step" data-step="0">
+          <div class="center">
+            <svg class="hero-icon" aria-hidden="true"><use href="#appicon"/></svg>
+            <h3>Welcome to Exit Guard</h3>
+            <p class="body">Your AI apps reach the internet only through a VPN in a country you allow, and are cut off the moment that stops being true.</p>
+          </div>
+          <div class="actions"><button class="btn-push btn-lg" data-next>Get started</button></div>
+        </div>
+        <!-- 1 services -->
+        <div class="ob-step after" data-step="1">
+          <div class="ob-top"><button class="back" data-prev><svg><use href="#i-back"/></svg>Back</button></div>
+          <h3>Choose services to guard</h3>
+          <p class="body">These only connect through an allowed VPN. You can change this any time.</p>
+          <div class="grow"><div class="group" id="obSvc" role="list"></div></div>
+          <div class="actions"><span class="note" id="obSvcNote"></span><button class="btn-push btn-lg" data-next id="obSvcNext">Continue</button></div>
+        </div>
+        <!-- 2 countries -->
+        <div class="ob-step after" data-step="2">
+          <div class="ob-top"><button class="back" data-prev><svg><use href="#i-back"/></svg>Back</button></div>
+          <h3>Pick allowed countries</h3>
+          <p class="body">Your VPN exits in 🇬🇧 United Kingdom right now, so it's already selected.</p>
+          <div class="search"><svg><use href="#i-search"/></svg><input class="field" id="obSearch" placeholder="Search by name or code" aria-label="Search countries" autocomplete="off" spellcheck="false"></div>
+          <div class="grow" id="obCountries"></div>
+          <div class="actions"><span class="note" id="obCNote"></span><button class="btn-push btn-lg" data-next id="obCNext">Continue</button></div>
+        </div>
+        <!-- 3 install -->
+        <div class="ob-step after" data-step="3">
+          <div class="ob-top"><button class="back" data-prev id="obInstallBack"><svg><use href="#i-back"/></svg>Back</button></div>
+          <div class="center">
+            <svg class="helper-art" viewBox="0 0 96 96" aria-hidden="true">
+              <circle cx="48" cy="48" r="44" fill="currentColor" opacity=".12"/>
+              <g transform="translate(18 16) scale(2.5)"><use href="#tray-off" width="24" height="24" style="color:var(--accent)"/></g>
+              <g transform="translate(38 42)"><use href="#i-lock" width="20" height="20" style="color:var(--accent)"/></g>
+            </svg>
+            <h3>Install the helper</h3>
+            <p class="body">A small background helper applies the firewall rules, even when this window is closed.</p>
+            <div class="pw-note"><svg><use href="#i-lock"/></svg><span>You'll be asked for your Mac password once. Exit Guard never sees or stores it.</span></div>
+          </div>
+          <div class="actions"><span class="progress" id="obProgress" hidden><span class="mini-spin"></span><span id="obProgressText">Waiting for your password…</span></span><button class="btn-push btn-lg" id="obInstall">Install helper</button></div>
+        </div>
+        <!-- 4 done -->
+        <div class="ob-step after" data-step="4">
+          <div class="center">
+            <svg class="done-art" id="doneArt" aria-hidden="true"><use href="#tray-protected"/></svg>
+            <h3>You're protected</h3>
+            <p class="body">Exit Guard lives in the menu bar. Click the shield any time to check or change things.</p>
+            <div class="group summary">
+              <div class="row"><span class="k">Guarding</span><span class="v" id="sumSvc"></span></div>
+              <div class="row"><span class="k">Allowed</span><span class="v" id="sumC"></span></div>
+              <div class="row"><span class="k">Exit now</span><span class="v">🇬🇧 United Kingdom, 203.0.113.24</span></div>
+            </div>
+          </div>
+          <div class="actions"><button class="btn-link" data-restart>Start over</button><span style="flex:1"></span><button class="btn-push btn-lg" data-restart>Done</button></div>
+        </div>
+      </div>
+      <div class="ob-dots" id="obDots" aria-label="Setup progress"><span></span><span></span><span></span><span></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3. Icons ===================== -->
+<section class="sect" id="s-icons">
+  <h2>App icon and menu bar icons</h2>
+  <p class="lead">Shield in front of a globe, on the macOS rounded-square grid (824 px tile inside 1024 px canvas). The 16 and 32 px sizes use a simplified drawing with a larger shield and fewer, thicker lines so they stay readable.</p>
+  <div class="icon-layout">
+    <div class="big-tile">
+      <span class="cap-chip">1024 px, shown at 50%</span>
+      <svg viewBox="0 0 1024 1024" role="img" aria-label="Exit Guard app icon"><use href="#appicon"/></svg>
+    </div>
+    <div class="size-panels">
+      <div class="size-panel light">
+        <span class="ttl">On light</span>
+        <div class="sizes">
+          <figure><svg width="128" height="128"><use href="#appicon"/></svg><figcaption>128</figcaption></figure>
+          <figure><svg width="32" height="32"><use href="#appicon-small"/></svg><figcaption>32</figcaption></figure>
+          <figure><svg width="16" height="16"><use href="#appicon-small"/></svg><figcaption>16</figcaption></figure>
+        </div>
+      </div>
+      <div class="size-panel dark">
+        <span class="ttl">On dark</span>
+        <div class="sizes">
+          <figure><svg width="128" height="128"><use href="#appicon"/></svg><figcaption>128</figcaption></figure>
+          <figure><svg width="32" height="32"><use href="#appicon-small"/></svg><figcaption>32</figcaption></figure>
+          <figure><svg width="16" height="16"><use href="#appicon-small"/></svg><figcaption>16</figcaption></figure>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tray-demo">
+    <div class="tray-card light">
+      <div class="bar"><span class="mb-item tray" data-kind="protected"><svg><use href="#tray-protected"/></svg></span><span class="mb-item"><svg><use href="#i-wifi"/></svg></span><span class="mb-item"><svg style="width:24px"><use href="#i-battery"/></svg></span><span class="mb-clock">9:41</span></div>
+      <div class="stage">
+        <div class="one"><span class="mini"><svg><use href="#tray-protected"/></svg></span><span class="zoom"><svg><use href="#tray-protected"/></svg></span><span class="lbl">Protected</span></div>
+        <div class="one"><span class="mini"><svg><use href="#tray-blocked"/></svg></span><span class="zoom"><svg><use href="#tray-blocked"/></svg></span><span class="lbl">Blocked</span></div>
+        <div class="one"><span class="mini"><svg><use href="#tray-off"/></svg></span><span class="zoom"><svg><use href="#tray-off"/></svg></span><span class="lbl">Off</span></div>
+      </div>
+    </div>
+    <div class="tray-card dark">
+      <div class="bar"><span class="mb-item tray" data-kind="blocked"><svg><use href="#tray-blocked"/></svg></span><span class="mb-item"><svg><use href="#i-wifi"/></svg></span><span class="mb-item"><svg style="width:24px"><use href="#i-battery"/></svg></span><span class="mb-clock">9:41</span></div>
+      <div class="stage">
+        <div class="one"><span class="mini"><svg><use href="#tray-protected"/></svg></span><span class="zoom"><svg><use href="#tray-protected"/></svg></span><span class="lbl">Protected</span></div>
+        <div class="one"><span class="mini"><svg><use href="#tray-blocked"/></svg></span><span class="zoom"><svg><use href="#tray-blocked"/></svg></span><span class="lbl">Blocked</span></div>
+        <div class="one"><span class="mini"><svg><use href="#tray-off"/></svg></span><span class="zoom"><svg><use href="#tray-off"/></svg></span><span class="lbl">Off</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:12px">Menu bar glyphs are template images: one colour, tinted by macOS, 18 pt in a 24 pt bar. The top row of each card is real size; the second row is 4× for inspection.</p>
+</section>
+
+<!-- ===================== 4. DMG ===================== -->
+<section class="sect" id="s-dmg">
+  <h2>Disk image window</h2>
+  <p class="lead">What opens when you double-click ExitGuard.dmg: fixed 660 × 400 window, drag the app onto Applications. The background art is a static image, so it looks the same in light and dark mode.</p>
+  <div class="desktop dmg-stage">
+    <div class="finder" role="img" aria-label="Disk image window: drag Exit Guard to Applications">
+      <div class="titlebar"><div class="lights"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="t"><svg><use href="#appicon-small"/></svg>Exit Guard</div></div>
+      <svg class="art" viewBox="0 0 660 400" aria-hidden="true">
+        <defs>
+          <linearGradient id="dmg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fd"/><stop offset="1" stop-color="#e4ebf8"/></linearGradient>
+          <radialGradient id="dmg-glow" cx=".5" cy=".35" r=".6"><stop offset="0" stop-color="#cfe0ff" stop-opacity=".9"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/></radialGradient>
+          <linearGradient id="fold-back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4f6"/><stop offset="1" stop-color="#3a8fe0"/></linearGradient>
+          <linearGradient id="fold-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0ff"/><stop offset="1" stop-color="#57adf2"/></linearGradient>
+          <filter id="dmg-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#1b3a73" flood-opacity=".22"/></filter>
+        </defs>
+        <rect width="660" height="400" fill="url(#dmg-bg)"/>
+        <rect width="660" height="400" fill="url(#dmg-glow)"/>
+        <g fill="none" stroke="#2f6fe0" stroke-opacity=".07" stroke-width="1.5">
+          <circle cx="330" cy="560" r="330"/><ellipse cx="330" cy="560" rx="330" ry="110"/><ellipse cx="330" cy="560" rx="130" ry="330"/>
+        </g>
+        <!-- app icon -->
+        <g transform="translate(116 92)"><use href="#appicon" width="128" height="128"/></g>
+        <text x="180" y="244" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#1d1d1f">Exit Guard</text>
+        <!-- arrow -->
+        <path d="M268 156 C 300 128, 360 128, 392 156" fill="none" stroke="#2f6fe0" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/>
+        <path d="M384 144 L395 158 L378 162" fill="none" stroke="#2f6fe0" stroke-opacity=".7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- applications folder (generic drawing) -->
+        <g transform="translate(416 100)" filter="url(#dmg-sh)">
+          <path d="M8 12 a8 8 0 0 1 8-8 h30 l10 10 h50 a8 8 0 0 1 8 8 v8 H8 Z" fill="url(#fold-back)"/>
+          <rect x="4" y="24" width="120" height="88" rx="9" fill="url(#fold-front)"/>
+          <rect x="4" y="24" width="120" height="1.5" fill="#fff" opacity=".6"/>
+          <g fill="#2f86d8" opacity=".75">
+            <rect x="46" y="48" width="15" height="15" rx="4"/><rect x="67" y="48" width="15" height="15" rx="4"/>
+            <rect x="46" y="69" width="15" height="15" rx="4"/><rect x="67" y="69" width="15" height="15" rx="4"/>
+          </g>
+        </g>
+        <text x="480" y="244" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#1d1d1f">Applications</text>
+        <!-- hint -->
+        <text x="330" y="300" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#1d1d1f">Drag Exit Guard to Applications</text>
+        <rect x="110" y="322" width="440" height="40" rx="10" fill="#fff" fill-opacity=".75" stroke="#000" stroke-opacity=".06"/>
+        <text x="330" y="347" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#3a3a3c">First open: System Settings → Privacy &amp; Security → Open Anyway</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<p class="foot">Mockup only. Service marks are simple shapes drawn for this app, not the companies' logos. IP addresses are from the documentation range (203.0.113.0/24).</p>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const flag = c => String.fromCodePoint(...[...c].map(ch => 0x1F1E6 + ch.charCodeAt(0) - 65));
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* ---------- theme ---------- */
+  $$('#themeSeg button').forEach(b => b.addEventListener('click', () => {
+    $$('#themeSeg button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    const t = b.dataset.theme;
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', t);
+  }));
+
+  /* ---------- data ---------- */
+  const COUNTRIES = {
+    AT: 'Austria', AU: 'Australia', BE: 'Belgium', CA: 'Canada', CH: 'Switzerland', CZ: 'Czechia',
+    DE: 'Germany', DK: 'Denmark', ES: 'Spain', FI: 'Finland', FR: 'France', GB: 'United Kingdom',
+    IE: 'Ireland', IS: 'Iceland', IT: 'Italy', JP: 'Japan', NL: 'Netherlands', NO: 'Norway',
+    NZ: 'New Zealand', PL: 'Poland', PT: 'Portugal', RO: 'Romania', SE: 'Sweden', SG: 'Singapore', US: 'United States'
+  };
+  const SERVICES = [
+    { id: 'chatgpt', name: 'ChatGPT', on: true },
+    { id: 'claude', name: 'Claude', on: true },
+    { id: 'gemini', name: 'Gemini', on: false, note: 'Shares IPs with other Google services',
+      tip: 'While you are not protected, blocking Gemini can also block other Google services.' },
+    { id: 'copilot', name: 'Copilot', on: true },
+    { id: 'perplexity', name: 'Perplexity', on: true },
+    { id: 'grok', name: 'Grok', on: false }
+  ];
+  const SCENARIOS = {
+    protected: { enabled: true, vpn: true, exit: 'GB', ip: '203.0.113.24', iface: 'utun4' },
+    country:   { enabled: true, vpn: true, exit: 'DE', ip: '203.0.113.87', iface: 'utun4' },
+    novpn:     { enabled: true, vpn: false, exit: null, ip: null, iface: null },
+    off:       { enabled: false, vpn: true, exit: 'GB', ip: '203.0.113.24', iface: 'utun4' }
+  };
+  const DEFAULT_ALLOWED = ['GB', 'NL', 'CH'];
+  const S = { ...SCENARIOS.protected, allowed: [...DEFAULT_ALLOWED], checking: false, interval: 5, since: 2,
+    domains: ['chat.mistral.ai', 'poe.com', '*.openai.com', '203.0.113.0/24'] };
+
+  /* ---------- state derivation ---------- */
+  const listNames = names => names.length <= 1 ? (names[0] || 'Nothing')
+    : names.length === 2 ? names.join(' and ') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+  function derive() {
+    if (!S.enabled) return { kind: 'off', tone: 'gray', title: 'Off', sub: 'Protection is paused',
+      help: 'AI services use your normal connection.', action: { label: 'Turn on', fn: () => setEnabled(true) } };
+    if (!S.vpn) {
+      const on = SERVICES.filter(s => s.on).map(s => s.name);
+      return { kind: 'blocked', tone: 'orange', title: 'Blocked', sub: 'No VPN connected',
+        help: on.length ? `${listNames(on)} ${on.length === 1 ? 'is' : 'are'} cut off until a VPN connects.` : 'No services selected.' };
+    }
+    if (S.checking) return { kind: 'checking', tone: 'orange', title: 'Blocked', sub: 'Checking exit country…',
+      help: 'Services stay blocked until the check passes.' };
+    if (!S.allowed.includes(S.exit)) {
+      const n = COUNTRIES[S.exit];
+      return { kind: 'blocked', tone: 'red', title: 'Blocked', sub: `Exit country ${S.exit} is not allowed`, meta: true,
+        help: `Switch your VPN to an allowed country, or allow ${n}.`,
+        action: { label: `Allow ${n}`, fn: () => addCountry(S.exit) } };
+    }
+    return { kind: 'protected', tone: 'green', title: 'Protected', sub: `Exit ${flag(S.exit)} ${COUNTRIES[S.exit]}`, meta: true };
+  }
+
+  function swapText(el, txt) {
+    if (el.textContent === txt) return;
+    if (!el.dataset.init) { el.textContent = txt; el.dataset.init = 1; return; }
+    el.classList.add('swap');
+    setTimeout(() => { el.textContent = txt; el.classList.remove('swap'); }, 140);
+  }
+
+  let actionFn = null;
+  function renderStatus() {
+    const d = derive();
+    $('#status').dataset.tone = d.tone;
+    $('#stGlyph').dataset.kind = d.kind;
+    $('#tray').dataset.kind = d.kind === 'checking' ? 'blocked' : d.kind;
+    swapText($('#stTitle'), d.title);
+    swapText($('#stSub'), d.sub);
+    $('#metaWrap').classList.toggle('show', !!d.meta);
+    if (d.meta) { swapText($('#mIp'), S.ip); swapText($('#mIf'), S.iface); }
+    $('#helpWrap').classList.toggle('show', !!d.help);
+    if (d.help) swapText($('#stHelp'), d.help);
+    const a = $('#stAction');
+    a.hidden = !d.action; actionFn = d.action ? d.action.fn : null;
+    if (d.action) a.textContent = d.action.label;
+    const p = $('#power');
+    p.setAttribute('aria-pressed', String(S.enabled));
+    const pl = S.enabled ? 'Turn protection off' : 'Turn protection on';
+    p.setAttribute('aria-label', pl); p.title = pl;
+    renderAgo();
+  }
+  $('#stAction').addEventListener('click', () => actionFn && actionFn());
+  $('#power').addEventListener('click', () => setEnabled(!S.enabled));
+
+  function setEnabled(v) {
+    S.enabled = v;
+    if (v && S.vpn) { runCheck(); } else renderStatus();
+    toast(v ? 'Protection on' : 'Protection off');
+  }
+  let checkTimer;
+  function runCheck() {
+    S.checking = true; renderStatus();
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => { S.checking = false; S.since = 0; renderStatus(); }, 900);
+  }
+
+  function renderAgo() {
+    $('#mAgo').textContent = S.since === 0 ? 'just now' : `${S.since} s ago`;
+  }
+  setInterval(() => {
+    if (!S.enabled || !S.vpn || S.checking) return;
+    S.since = S.since + 1 >= S.interval ? 0 : S.since + 1;
+    renderAgo();
+  }, 1000);
+
+  /* ---------- scenario switcher ---------- */
+  function setScenario(key) {
+    $$('#scenarioSeg button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.sc === key)));
+    Object.assign(S, SCENARIOS[key]);
+    S.allowed = [...DEFAULT_ALLOWED]; S.since = 2;
+    renderChips();
+    openPopover(true);
+    if (S.enabled && S.vpn) runCheck(); else { clearTimeout(checkTimer); S.checking = false; renderStatus(); }
+  }
+  $$('#scenarioSeg button').forEach(b => b.addEventListener('click', () => setScenario(b.dataset.sc)));
+
+  /* ---------- services ---------- */
+  function serviceRow(s, onToggle) {
+    const row = document.createElement('div');
+    row.className = 'row'; row.setAttribute('role', 'listitem');
+    row.innerHTML = `<span class="tile"><svg><use href="#mk-${s.id}"/></svg></span>
+      <div class="name"><div>${esc(s.name)}</div>${s.note ? `<div class="note" title="${esc(s.tip)}"><svg><use href="#i-info"/></svg>${esc(s.note)}</div>` : ''}</div>
+      <button class="switch" role="switch" aria-checked="${s.on}" aria-label="${esc(s.name)}"></button>`;
+    row.querySelector('.switch').addEventListener('click', e => {
+      s.on = !s.on; e.currentTarget.setAttribute('aria-checked', String(s.on)); onToggle && onToggle();
+    });
+    return row;
+  }
+  function renderServices() {
+    const list = $('#svcList'); list.innerHTML = '';
+    SERVICES.forEach(s => list.appendChild(serviceRow(s, renderStatus)));
+    const link = document.createElement('button');
+    link.className = 'row link'; link.id = 'customRow';
+    link.innerHTML = `<span class="tile"><svg><use href="#mk-globe"/></svg></span><span class="name">Custom domains <span class="count" id="customCount"></span></span><svg class="chev"><use href="#i-chev"/></svg>`;
+    link.addEventListener('click', () => showView('domains'));
+    list.appendChild(link);
+    updateCustomCount();
+  }
+
+  /* ---------- countries ---------- */
+  function renderChips(popCode) {
+    const box = $('#chips'); box.innerHTML = '';
+    S.allowed.forEach(c => {
+      const chip = document.createElement('span');
+      chip.className = 'chip' + (c === popCode ? ' pop' : '') + (S.vpn && c === S.exit ? ' current' : '');
+      chip.innerHTML = `<span class="flag">${flag(c)}</span>${esc(COUNTRIES[c])}<button class="x" aria-label="Remove ${esc(COUNTRIES[c])}"><svg><use href="#i-x"/></svg></button>`;
+      if (S.vpn && c === S.exit) chip.title = 'Your current exit country';
+      chip.querySelector('.x').addEventListener('click', () => {
+        chip.classList.add('leaving');
+        setTimeout(() => { S.allowed = S.allowed.filter(x => x !== c); renderChips(); renderStatus(); }, 160);
+      });
+      box.appendChild(chip);
+    });
+    const add = document.createElement('button');
+    add.className = 'chip add'; add.textContent = '+ Add';
+    add.addEventListener('click', () => showView('add'));
+    box.appendChild(add);
+    if (!S.allowed.length) {
+      const n = document.createElement('div'); n.className = 'empty-note';
+      n.textContent = 'No countries allowed yet. Services stay blocked until you add one.';
+      box.prepend(n);
+    }
+  }
+  function addCountry(c) {
+    if (!S.allowed.includes(c)) S.allowed.push(c);
+    showView('main');
+    renderChips(c);
+    renderStatus();
+    toast(`${COUNTRIES[c]} allowed`);
+  }
+
+  function countryRows(codes, opts) {
+    return codes.map(c => {
+      const isCur = opts.current === c;
+      const allowed = opts.isSelected(c);
+      return `<button class="crow" data-code="${c}" ${opts.multi ? `role="checkbox" aria-checked="${allowed}"` : (allowed ? 'disabled' : '')}>
+        <span class="flag">${flag(c)}</span><span class="nm">${esc(COUNTRIES[c])}</span>
+        ${isCur ? '<span class="badge">current</span>' : ''}
+        ${!opts.multi && allowed ? '<span class="badge muted">Allowed</span>' : `<span class="code">${c}</span>`}
+        ${opts.multi ? '<span class="check"><svg><use href="#i-tick"/></svg></span>' : ''}</button>`;
+    }).join('');
+  }
+  function filterCodes(q) {
+    q = q.trim().toLowerCase();
+    const all = Object.keys(COUNTRIES).sort((a, b) => COUNTRIES[a].localeCompare(COUNTRIES[b]));
+    if (!q) return all;
+    return all.filter(c => COUNTRIES[c].toLowerCase().includes(q) || c.toLowerCase() === q || (q.length <= 2 && c.toLowerCase().startsWith(q)));
+  }
+  function renderCountryList(wrap, q, opts) {
+    let codes = filterCodes(q);
+    let html = '';
+    if (!codes.length) {
+      wrap.innerHTML = `<p class="cap" style="text-align:center;padding:24px 0">No country matches “${esc(q.trim())}”.</p>`;
+      return;
+    }
+    if (opts.current && codes.includes(opts.current)) {
+      html += `<div class="clist">${countryRows([opts.current], opts)}</div>`;
+      codes = codes.filter(c => c !== opts.current);
+      if (codes.length) html += '<div class="list-divider">All countries</div>';
+    }
+    if (codes.length) html += `<div class="clist">${countryRows(codes, opts)}</div>`;
+    wrap.innerHTML = html;
+  }
+  function renderAddList() {
+    renderCountryList($('#clistWrap'), $('#csearch').value, {
+      current: S.vpn && S.exit ? S.exit : null, isSelected: c => S.allowed.includes(c), multi: false
+    });
+  }
+  $('#csearch').addEventListener('input', renderAddList);
+  $('#clistWrap').addEventListener('click', e => {
+    const b = e.target.closest('.crow'); if (b && !b.disabled) addCountry(b.dataset.code);
+  });
+  $('#csearch').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const b = $('#clistWrap .crow:not(:disabled)'); if (b) addCountry(b.dataset.code); }
+  });
+
+  /* ---------- custom domains ---------- */
+  const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+  const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+  function validate(v, i, all) {
+    v = v.trim();
+    if (!v) return null;
+    if (v.includes('*')) return "Wildcards aren't supported — add each domain";
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) return 'Leave out the web address prefix, just the domain';
+    const [addr, bits, extra] = v.split('/');
+    if (extra !== undefined) return 'Paths aren’t supported, just the domain';
+    if (bits !== undefined) {
+      if (IPV4.test(addr)) return (/^\d+$/.test(bits) && +bits >= 8 && +bits <= 32) ? dup(v, i, all) : 'IP ranges need a size from /8 to /32';
+      if (addr.includes(':') && /^\d+$/.test(bits) && +bits <= 128) return dup(v, i, all);
+      return 'Paths aren’t supported, just the domain';
+    }
+    if (IPV4.test(v) || (v.includes(':') && /^[0-9a-f:]+$/i.test(v))) return dup(v, i, all);
+    if (!HOST.test(v)) return 'Not a valid domain';
+    return dup(v, i, all);
+  }
+  function dup(v, i, all) {
+    return all.findIndex(x => x.trim().toLowerCase() === v.toLowerCase()) < i ? 'Already in the list' : null;
+  }
+  const validCount = () => S.domains.filter((d, i) => d.trim() && !validate(d, i, S.domains)).length;
+  function updateCustomCount() {
+    const c = $('#customCount'); if (c) c.textContent = `(${validCount()})`;
+  }
+  function renderDomains(focusIdx) {
+    const box = $('#dlist'); box.innerHTML = '';
+    S.domains.forEach((d, i) => {
+      const err = validate(d, i, S.domains);
+      const line = document.createElement('div');
+      line.className = 'dline' + (err ? ' bad' : '');
+      line.innerHTML = `<input value="${esc(d)}" aria-label="Domain ${i + 1}" spellcheck="false" autocomplete="off" ${err ? 'aria-invalid="true"' : ''}><button class="x" aria-label="Remove ${esc(d)}"><svg><use href="#i-x"/></svg></button>`;
+      const inp = line.querySelector('input');
+      inp.addEventListener('input', () => { S.domains[i] = inp.value; refreshLine(i); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#dnew').focus(); } });
+      line.querySelector('.x').addEventListener('click', () => { S.domains.splice(i, 1); renderDomains(); });
+      box.appendChild(line);
+      if (err) {
+        const m = document.createElement('div'); m.className = 'derr'; m.dataset.for = i;
+        m.innerHTML = `<svg><use href="#i-warn"/></svg><span>${esc(err)}</span>`;
+        box.appendChild(m);
+      }
+    });
+    if (focusIdx !== undefined) { const ins = $$('#dlist input'); ins[focusIdx] && ins[focusIdx].focus(); }
+    renderDsum();
+  }
+  function refreshLine(i) {
+    // update validation for the edited line without re-rendering (keeps caret)
+    const lines = $$('#dlist .dline');
+    S.domains.forEach((d, j) => {
+      const err = validate(d, j, S.domains);
+      const line = lines[j]; if (!line) return;
+      line.classList.toggle('bad', !!err);
+      line.querySelector('input').toggleAttribute('aria-invalid', !!err);
+      let m = $(`#dlist .derr[data-for="${j}"]`);
+      if (err && !m) {
+        m = document.createElement('div'); m.className = 'derr'; m.dataset.for = j;
+        m.innerHTML = `<svg><use href="#i-warn"/></svg><span></span>`;
+        line.after(m);
+      }
+      if (err) m.querySelector('span').textContent = err;
+      else if (m) m.remove();
+    });
+    renderDsum();
+  }
+  function renderDsum() {
+    const bad = S.domains.filter((d, i) => validate(d, i, S.domains)).length;
+    const ok = validCount();
+    $('#dsum').classList.toggle('has-bad', bad > 0);
+    $('#dsumText').textContent = `${ok} guarded` + (bad ? `, ${bad} ${bad === 1 ? 'line needs' : 'lines need'} fixing before it's guarded` : '');
+    updateCustomCount();
+  }
+  $('#daddForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('#dnew').value.trim(); if (!v) return;
+    S.domains.push(v); $('#dnew').value = '';
+    renderDomains();
+    $('#dnew').focus();
+  });
+
+  /* ---------- views, sheet, popover ---------- */
+  let view = 'main';
+  function showView(name) {
+    closeSheet();
+    view = name;
+    $('#vMain').classList.toggle('away', name !== 'main');
+    $('#vDomains').classList.toggle('on', name === 'domains');
+    $('#vAdd').classList.toggle('on', name === 'add');
+    if (name === 'domains') { renderDomains(); }
+    if (name === 'add') { $('#csearch').value = ''; renderAddList(); setTimeout(() => $('#csearch').focus({ preventScroll: true }), 280); }
+    if (name === 'main') updateCustomCount();
+  }
+  $$('[data-back]').forEach(b => b.addEventListener('click', () => showView('main')));
+
+  function openSheet() {
+    showView('main');
+    $('#sheet').classList.add('on'); $('#dim').classList.add('on'); $('#sheet').setAttribute('aria-hidden', 'false');
+    resetUninstall();
+  }
+  function closeSheet() {
+    $('#sheet').classList.remove('on'); $('#dim').classList.remove('on'); $('#sheet').setAttribute('aria-hidden', 'true');
+  }
+  $('#openSettings').addEventListener('click', openSheet);
+  $('#sheetDone').addEventListener('click', closeSheet);
+  $('#dim').addEventListener('click', closeSheet);
+  $$('[data-toggle]').forEach(sw => sw.addEventListener('click', () =>
+    sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true'))));
+  $$('#intervalSeg button').forEach(b => b.addEventListener('click', () => {
+    $$('#intervalSeg button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    S.interval = +b.dataset.iv; S.since = Math.min(S.since, S.interval - 1); renderAgo();
+  }));
+  function resetUninstall() { $('#uninstallBtn').hidden = false; $('#uninstallConfirm').hidden = true; }
+  $('#uninstallBtn').addEventListener('click', () => { $('#uninstallBtn').hidden = true; $('#uninstallConfirm').hidden = false; $('#uninstallCancel').focus(); });
+  $('#uninstallCancel').addEventListener('click', () => { resetUninstall(); $('#uninstallBtn').focus(); });
+  $('#uninstallGo').addEventListener('click', () => { resetUninstall(); closeSheet(); toast('Mockup: uninstall would ask for your password now'); });
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600);
+  }
+  $('#quit').addEventListener('click', () => toast('Mockup: Quit closes the app. The helper keeps guarding.'));
+
+  function openPopover(open) {
+    $('#pop').classList.toggle('open', open);
+    $('#tray').classList.toggle('active', open);
+    $('#tray').setAttribute('aria-expanded', String(open));
+    $('#sceneHint').hidden = open;
+    if (!open) closeSheet();
+  }
+  $('#tray').addEventListener('click', e => { e.stopPropagation(); openPopover(!$('#pop').classList.contains('open')); });
+  $('#desk').addEventListener('click', e => { if (!e.target.closest('#pop') && !e.target.closest('#tray')) openPopover(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !$('#pop').classList.contains('open')) return;
+    if ($('#sheet').classList.contains('on')) closeSheet();
+    else if (view !== 'main') showView('main');
+  });
+  $$('[data-jump]').forEach(b => b.addEventListener('click', () => {
+    openPopover(true);
+    const j = b.dataset.jump;
+    if (j === 'settings') openSheet(); else showView(j);
+  }));
+
+  function place() { // anchor the popover under the tray icon, the way the real window is positioned
+    const desk = $('#desk').getBoundingClientRect(), t = $('#tray').getBoundingClientRect();
+    const center = t.left + t.width / 2 - desk.left;
+    const left = Math.max(12, Math.min(desk.width - 372, center - 360 + 26));
+    $('#pop').style.left = left + 'px';
+    $('#pop').style.transformOrigin = `${center - left}px -6px`;
+    $('#bgwin').style.left = Math.max(16, left - 300) + 'px';
+  }
+  window.addEventListener('resize', place);
+
+  /* ---------- onboarding ---------- */
+  const OB = { step: 0, services: SERVICES.map(s => ({ ...s, on: s.id !== 'gemini' && s.id !== 'grok' })), countries: ['GB'] };
+  function renderObServices() {
+    const box = $('#obSvc'); box.innerHTML = '';
+    OB.services.forEach(s => box.appendChild(serviceRow(s, obSvcNote)));
+    obSvcNote();
+  }
+  function obSvcNote() {
+    const n = OB.services.filter(s => s.on).length;
+    $('#obSvcNote').textContent = n ? `${n} selected` : 'Pick at least one';
+    $('#obSvcNext').disabled = !n;
+  }
+  function renderObCountries() {
+    renderCountryList($('#obCountries'), $('#obSearch').value, { current: 'GB', isSelected: c => OB.countries.includes(c), multi: true });
+    const n = OB.countries.length;
+    $('#obCNote').textContent = n ? OB.countries.map(c => flag(c)).join(' ') + `  ${n} allowed` : 'Pick at least one';
+    $('#obCNext').disabled = !n;
+  }
+  $('#obSearch').addEventListener('input', renderObCountries);
+  $('#obCountries').addEventListener('click', e => {
+    const b = e.target.closest('.crow'); if (!b) return;
+    const c = b.dataset.code;
+    OB.countries = OB.countries.includes(c) ? OB.countries.filter(x => x !== c) : [...OB.countries, c];
+    renderObCountries();
+  });
+  function goOb(n) {
+    OB.step = n;
+    $$('#obSteps .ob-step').forEach(el => {
+      const s = +el.dataset.step;
+      el.classList.toggle('before', s < n); el.classList.toggle('after', s > n);
+      el.toggleAttribute('inert', s !== n);
+    });
+    const dots = $$('#obDots span');
+    dots.forEach((d, i) => { d.classList.toggle('on', i === Math.min(n, 3) && n < 4); d.classList.toggle('done', i < n); });
+    $('#obDots').toggleAttribute('data-complete', n === 4);
+    $('#obTray').dataset.kind = n === 4 ? 'protected' : 'off';
+    if (n === 3) resetInstall();
+    if (n === 4) {
+      const on = OB.services.filter(s => s.on).map(s => s.name);
+      $('#sumSvc').textContent = on.length > 3 ? `${on.slice(0, 2).join(', ')} and ${on.length - 2} more` : listNames(on);
+      $('#sumC').textContent = OB.countries.map(c => `${flag(c)} ${COUNTRIES[c]}`).join(', ');
+      const a = $('#doneArt'); a.classList.remove('play'); void a.getBoundingClientRect(); a.classList.add('play');
+    }
+  }
+  $$('[data-next]').forEach(b => b.addEventListener('click', () => goOb(OB.step + 1)));
+  $$('[data-prev]').forEach(b => b.addEventListener('click', () => goOb(OB.step - 1)));
+  $$('[data-restart]').forEach(b => b.addEventListener('click', () => goOb(0)));
+  $$('[data-ob]').forEach(b => b.addEventListener('click', () => goOb(+b.dataset.ob)));
+  let installTimers = [];
+  function resetInstall() {
+    installTimers.forEach(clearTimeout); installTimers = [];
+    $('#obInstall').hidden = false; $('#obInstall').disabled = false; $('#obProgress').hidden = true; $('#obInstallBack').disabled = false;
+  }
+  $('#obInstall').addEventListener('click', () => {
+    $('#obInstall').hidden = true; $('#obInstallBack').disabled = true;
+    $('#obProgress').hidden = false; $('#obProgressText').textContent = 'Waiting for your password…';
+    installTimers.push(setTimeout(() => { $('#obProgressText').textContent = 'Installing helper…'; }, 1400));
+    installTimers.push(setTimeout(() => { $('#obProgressText').textContent = 'Checking exit country…'; }, 2200));
+    installTimers.push(setTimeout(() => goOb(4), 3000));
+  });
+
+  /* ---------- init ---------- */
+  renderServices();
+  renderChips();
+  renderStatus();
+  renderObServices();
+  renderObCountries();
+  goOb(0);
+  requestAnimationFrame(place);
+})();
+</script>
+</body>
+</html>
