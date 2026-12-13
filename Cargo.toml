@@ -2,3 +2,8 @@
 resolver = "2"
 members = ["crates/core", "crates/daemon", "app/src-tauri"]
 exclude = ["prototype"]
+
+# One version for the app, daemon and core: the app compares its own
+# version with the daemon's to offer "Update helper".
+[workspace.package]
+version = "0.1.0"
