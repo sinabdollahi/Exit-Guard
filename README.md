@@ -179,13 +179,14 @@ Click the shield in the menu bar to open the panel.
 | **Blocked** (country) | Red | Shield with an exclamation mark | The VPN exits in a country that is not on your list. The card offers a one-click **Allow** for that country. |
 | **Blocked** (no VPN, checking, check failed) | Orange | Shield with an exclamation mark | No VPN, a VPN that does not route all traffic, a check in progress, or a failed check. Guarded services are rejected on every interface until the tunnel is verified. |
 | **Off** | Grey | Shield outline | You switched protection off with the power button. Guarded services use your normal connection. |
-| **Helper error** | Red | Shield with an exclamation mark | The helper is not answering. The firewall rules stay loaded, so guarded services remain blocked. |
+| **Helper error** | Red | Shield with an exclamation mark | The helper is not answering, so the panel cannot show the real state. The last loaded firewall rules stay in place: Blocked rules keep blocking, Protected rules keep letting guarded traffic out only through that tunnel, and nothing is guarded if protection was Off. |
 
 The tray icons are template images: macOS tints them to match the menu bar, so the state is shown
-by shape, not colour.
+by shape, not colour. While the helper is not installed, the icon shows the Off outline.
 
 The status card also shows the exit IP, the tunnel interface (for example `utun4`) and when the
-last check ran.
+last check ran. Problems get a line of their own on the card: firewall problems in red ("Firewall
+update failed, retrying", "pf was reset by another program"), others in orange.
 
 ### Choosing services
 
@@ -211,6 +212,10 @@ right now blocks immediately; allowing it again restores protection after the ne
 
 Wildcards (`*.example.com`) and URLs (`https://example.com/`) are rejected with the line number.
 List each hostname you need explicitly. Blank lines and lines starting with `#` are ignored.
+Ranges wider than `/8` (IPv4) or `/16` (IPv6), and loopback, link-local, multicast or unspecified
+addresses, are rejected too: blocking them would cut off the VPN or the Mac itself.
+
+Removing a hostname also drops the addresses learned for it.
 
 ### Settings
 
@@ -261,15 +266,19 @@ block return out quick inet6 to <eg_v6>
 Whenever the state drops to Blocked, or the exit IP changes, the helper also kills every existing
 pf state to the guarded addresses (`pfctl -k`), which cuts connections that are already open.
 
-Once a second the helper checks that the anchor reference is still in the live ruleset. If another
-program reloaded pf without it, the helper loads the main ruleset and its anchor again.
+Once a second the helper checks that the anchor reference is still in the live ruleset. Every two
+seconds it also checks that pf is enabled, and every six seconds that the anchor still holds its
+rules and its tables are not empty. If another program reloaded pf without the anchor, switched pf
+off (`pfctl -d`) or flushed the anchor, the helper turns pf back on, loads the main ruleset, the
+anchor and the tables again, kills open connections to the guarded addresses, and the panel shows
+"pf was reset by another program".
 
 ### Fail-closed state machine
 
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> Blocked: helper starts (rules loaded first)
+    [*] --> Off: first install
     Off --> Blocked: you turn protection on
     Blocked --> Off: you turn protection off
     Protected --> Off: you turn protection off
@@ -281,11 +290,16 @@ stateDiagram-v2
 ```
 
 - A tunnel is identified by its `utun` name, its local IP and, where visible, the VPN server's IP.
-  Any change in that identity means Blocked first, then a fresh check.
+  Any change in that identity means Blocked first, then a fresh check. Some WireGuard and Network
+  Extension clients switch servers without a visible change; that is caught by the 5 s check
+  instead.
 - One failed check is retried at once; two in a row block.
-- When the helper starts (including at boot), it loads the saved IP list and the Blocked rules
-  **before** it starts resolving or checking. If the helper crashes or is stopped, the loaded
-  rules stay in place.
+- When the helper starts (including at boot) with protection on, it starts in Blocked: it loads the
+  saved IP list and the Blocked rules **before** it starts resolving or checking. If the helper
+  crashes or is stopped, the loaded rules stay in place.
+- If the saved settings cannot be read, the helper keeps the file as `config.json.corrupt` and
+  starts with protection on, the default services and no allowed countries (so Blocked), and the
+  panel says so. It never falls back to Off.
 
 ### Finding the tunnel
 
@@ -309,7 +323,7 @@ blocked tables, and checking them would need a hole in the rules.
 
 pf matches IP addresses, not hostnames. The helper resolves every hostname of the selected
 services and your custom entries (A and AAAA, through the system resolver) when you change the
-selection, when the tunnel changes, and every 60 seconds. It keeps the union of all addresses it
+selection, when you turn protection on, when the tunnel changes, and every 60 seconds. It keeps the union of all addresses it
 has seen, because services such as ChatGPT and Claude rotate IPs. The list is saved to
 `/Library/Application Support/ExitGuard/ips.json` so it survives restarts, and entries not seen for
 30 days are pruned.
@@ -366,7 +380,9 @@ These are taken word for word from the design spec.
   against tampering. Any admin-group process can change settings or switch protection off."
 - **Other pf tools.** The main ruleset is always rebuilt from the on-disk `/etc/pf.conf` plus the
   anchor line; "tools that replace the main ruleset conflict." Exit Guard re-adds its anchor within
-  a second if that happens.
+  a second if that happens, and turns pf back on within two seconds if another tool switches it
+  off. The anchor is evaluated last, so a `quick` pass rule earlier in the main ruleset, added by
+  another tool, would win over it; the stock `/etc/pf.conf` has none.
 - **Not per-app.** "pf cannot see apps": rules apply to the guarded services' addresses, whichever
   app connects to them.
 
@@ -389,7 +405,7 @@ sudo launchctl bootout system/com.exitguard.daemon
 
 # 2. Release Exit Guard's pf reference (if the token file exists) and reload the stock rules
 sudo sh -c 't="/Library/Application Support/ExitGuard/pf.token"; [ -f "$t" ] && pfctl -X "$(cat "$t")"'
-sudo pfctl -f /etc/pf.conf
+sudo pfctl -f /etc/pf.conf   # also drops other pf tools' changes to the main ruleset
 
 # 3. Remove the files
 sudo rm -f /Library/PrivilegedHelperTools/com.exitguard.daemon \
@@ -412,7 +428,8 @@ shown in [Install](#alternative-remove-the-quarantine-flag).
 **The panel says "Helper error" / "The helper isn't answering".**
 Check the helper: `sudo launchctl print system/com.exitguard.daemon | grep state` should print
 `state = running`. Read `/var/log/exitguard.log` for the reason. Reinstalling the helper from the
-panel usually fixes it. Guarded services stay blocked meanwhile.
+panel usually fixes it. Meanwhile the last loaded firewall rules stay in place (see
+[States](#states)).
 
 **Always "Blocked: No VPN connected" although the VPN is on.**
 Exit Guard needs a VPN that creates a `utun` interface and routes all traffic. Check with
@@ -442,7 +459,8 @@ It probably shares Cloudflare or Google addresses with a guarded service. It wor
 are Protected, or untick the service.
 
 **Another firewall or VPN tool uses pf too.**
-If that tool reloads the main pf ruleset, Exit Guard restores its anchor within a second. If they
+If that tool reloads the main pf ruleset, switches pf off or flushes the `exitguard` anchor, Exit
+Guard restores it within a few seconds and shows "pf was reset by another program". If they
 keep reloading it in turn, they are fighting over the main ruleset; check
 `sudo pfctl -sr | grep exitguard` and the log.
 
@@ -476,6 +494,9 @@ cd app && npm install
 cargo tauri build --bundles dmg
 # -> target/release/bundle/dmg/Exit Guard_<version>_aarch64.dmg
 ```
+
+Tauri names the file after the product name, with a space. Release assets are uploaded as
+`ExitGuard_<version>_aarch64.dmg`.
 
 The Tauri build also builds `exitguardd` in release mode and bundles it into
 `Exit Guard.app/Contents/MacOS/exitguardd`. Use `--bundles app` to get only the `.app`.
