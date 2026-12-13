@@ -1,10 +1,10 @@
 use crate::checker::CheckJob;
-use crate::engine::Engine;
+use crate::engine::{custom_hosts, Engine};
 use crate::event::Event;
 use crate::paths::Paths;
 use crate::pf::Pf;
 use exitguard_core::{
-    parse_custom_list, preset, Config, CustomEntry, Input, IpStore, Request, Response,
+    custom_host_key, parse_custom_list, preset, Config, Input, IpStore, Request, Response,
 };
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -145,6 +145,15 @@ impl<P: Pf> Daemon<P> {
     }
 
     fn resolved(&mut self, service: &str, ips: Vec<IpAddr>) {
+        // The resolver works from a snapshot of the host list; drop results
+        // for a custom host removed since, or its IPs would come back.
+        if service.starts_with("custom:")
+            && !custom_hosts(&self.engine.config.custom)
+                .iter()
+                .any(|h| custom_host_key(h) == service)
+        {
+            return;
+        }
         let now = (self.clock)();
         let mut any_new = false;
         for ip in ips {
@@ -168,7 +177,9 @@ impl<P: Pf> Daemon<P> {
         write_atomic(&self.paths.config, &json, 0o644).map_err(|e| e.to_string())
     }
 
-    /// Resolver host list: preset hosts for selected services plus custom hosts.
+    /// Resolver host list: preset hosts for selected services, plus one
+    /// entry per custom host (its own store bucket, so removing the host
+    /// removes its IPs).
     fn rebuild_hosts(&self) {
         let mut list: Vec<(String, Vec<String>)> = self
             .engine
@@ -183,17 +194,9 @@ impl<P: Pf> Daemon<P> {
                 )
             })
             .collect();
-        let custom: Vec<String> = self
-            .engine
-            .config
-            .custom
-            .iter()
-            .filter_map(|e| match e {
-                CustomEntry::Host(h) => Some(h.clone()),
-                _ => None,
-            })
-            .collect();
-        list.push(("custom".to_string(), custom));
+        for h in custom_hosts(&self.engine.config.custom) {
+            list.push((custom_host_key(&h), vec![h]));
+        }
         if let Ok(mut g) = self.hosts.lock() {
             *g = list;
         }
@@ -250,6 +253,9 @@ impl<P: Pf> Daemon<P> {
                 let (entries, errors) = parse_custom_list(&lines);
                 self.engine.custom_errors = errors;
                 self.engine.set_custom(entries);
+                if let Err(e) = self.save_ips() {
+                    eprintln!("exitguardd: persist ips: {e}");
+                }
                 self.rebuild_hosts();
                 self.persisted()
             }
@@ -459,7 +465,7 @@ mod tests {
         let hosts = h.d.hosts.lock().unwrap().clone();
         assert_eq!(hosts[0].0, "chatgpt");
         assert!(hosts[0].1.contains(&"chatgpt.com".to_string()));
-        assert_eq!(hosts.last().unwrap().0, "custom");
+        assert_eq!(hosts.len(), 1);
     }
 
     #[test]
@@ -495,11 +501,60 @@ mod tests {
         let hosts = h.d.hosts.lock().unwrap().clone();
         assert_eq!(
             hosts.last().unwrap(),
-            &("custom".to_string(), vec!["example.com".to_string()])
+            &(
+                "custom:example.com".to_string(),
+                vec!["example.com".to_string()]
+            )
         );
         let saved: Config =
             serde_json::from_slice(&fs::read(h.dir.join("config.json")).unwrap()).unwrap();
         assert_eq!(saved.custom.len(), 2);
+    }
+
+    fn last_v4_table(h: &H) -> String {
+        h.d.engine
+            .pf()
+            .calls
+            .iter()
+            .rev()
+            .find(|c| c.starts_with("table:eg_v4:"))
+            .cloned()
+            .unwrap()
+    }
+
+    #[test]
+    fn removing_custom_host_unblocks_its_ips() {
+        let mut h = harness(false);
+        h.d.handle_request(Request::SetCustom {
+            lines: "a.example\nb.example\n".into(),
+        });
+        for (svc, ip) in [
+            ("custom:a.example", "192.0.2.1"),
+            ("custom:b.example", "198.51.100.1"),
+        ] {
+            h.d.handle(Event::Resolved {
+                service: svc.into(),
+                ips: vec![ip.parse().unwrap()],
+            });
+        }
+        assert_eq!(
+            last_v4_table(&h),
+            "table:eg_v4:192.0.2.1/32,198.51.100.1/32"
+        );
+        h.d.handle_request(Request::SetCustom {
+            lines: "b.example\n".into(),
+        });
+        assert_eq!(last_v4_table(&h), "table:eg_v4:198.51.100.1/32");
+        // A late result for the removed host (resolver snapshot) is ignored.
+        h.d.engine.pf_mut().calls.clear();
+        h.d.handle(Event::Resolved {
+            service: "custom:a.example".into(),
+            ips: vec!["192.0.2.1".parse().unwrap()],
+        });
+        assert!(h.d.engine.pf().calls.is_empty());
+        let saved: IpStore =
+            serde_json::from_slice(&fs::read(h.dir.join("ips.json")).unwrap()).unwrap();
+        assert_eq!(saved.tables(&[]).0, vec!["198.51.100.1/32"]);
     }
 
     #[test]

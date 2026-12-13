@@ -61,6 +61,17 @@ fn custom_nets(entries: &[CustomEntry]) -> Vec<IpNet> {
         .collect()
 }
 
+/// The hostnames of a custom list.
+pub fn custom_hosts(entries: &[CustomEntry]) -> Vec<String> {
+    entries
+        .iter()
+        .filter_map(|e| match e {
+            CustomEntry::Host(h) => Some(h.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
 fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -80,7 +91,7 @@ impl<P: Pf> Engine<P> {
     ) -> Result<Self, String> {
         store.prune(now);
         // ips.json may be lost or stale; config.json is the source of truth.
-        store.set_custom(custom_nets(&config.custom));
+        store.set_custom(custom_nets(&config.custom), &custom_hosts(&config.custom));
         let machine = Machine::new(config.enabled, config.countries.clone());
         let rules = machine.startup_effects().rules.unwrap_or(RuleSet::Blocked);
         let mut e = Engine {
@@ -220,7 +231,8 @@ impl<P: Pf> Engine<P> {
     }
 
     pub fn set_custom(&mut self, entries: Vec<CustomEntry>) {
-        self.store.set_custom(custom_nets(&entries));
+        self.store
+            .set_custom(custom_nets(&entries), &custom_hosts(&entries));
         self.config.custom = entries;
         self.ips_changed();
     }

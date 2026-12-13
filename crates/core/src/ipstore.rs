@@ -7,7 +7,20 @@ use std::net::IpAddr;
 const MAX_AGE: u64 = 2_592_000;
 /// last_seen marker for entries that are never pruned (seeds, literal custom nets).
 const PINNED: u64 = u64::MAX;
+/// Bucket of the custom list's literal IPs and CIDRs (all pinned).
 const CUSTOM: &str = "custom";
+/// Prefix of the per-host buckets of resolved custom hostnames.
+const CUSTOM_HOST: &str = "custom:";
+
+/// Store bucket for the IPs resolved for a custom hostname.
+pub fn custom_host_key(host: &str) -> String {
+    format!("{CUSTOM_HOST}{host}")
+}
+
+/// Custom buckets are always in the tables; preset buckets only when selected.
+fn is_custom(bucket: &str) -> bool {
+    bucket == CUSTOM || bucket.starts_with(CUSTOM_HOST)
+}
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
 pub struct IpStore {
@@ -40,10 +53,7 @@ impl IpStore {
     }
 
     pub fn prune(&mut self, now: u64) {
-        for (svc, nets) in self.entries.iter_mut() {
-            if svc == CUSTOM {
-                continue;
-            }
+        for nets in self.entries.values_mut() {
             nets.retain(|_, seen| *seen == PINNED || now.saturating_sub(*seen) <= MAX_AGE);
         }
         self.entries.retain(|_, nets| !nets.is_empty());
@@ -65,11 +75,17 @@ impl IpStore {
         }
     }
 
-    pub fn set_custom(&mut self, nets: Vec<IpNet>) {
-        let custom = self.entries.entry(CUSTOM.to_string()).or_default();
-        custom.retain(|_, seen| *seen != PINNED);
-        for n in nets {
-            custom.insert(n.trunc(), PINNED);
+    /// Replaces the custom literals with `nets` and drops the resolved IPs
+    /// of custom hostnames no longer in `hosts`.
+    pub fn set_custom(&mut self, nets: Vec<IpNet>, hosts: &[String]) {
+        let keep: BTreeSet<String> = hosts.iter().map(|h| custom_host_key(h)).collect();
+        self.entries
+            .retain(|k, _| !k.starts_with(CUSTOM_HOST) || keep.contains(k));
+        let custom: BTreeMap<IpNet, u64> = nets.into_iter().map(|n| (n.trunc(), PINNED)).collect();
+        if custom.is_empty() {
+            self.entries.remove(CUSTOM);
+        } else {
+            self.entries.insert(CUSTOM.to_string(), custom);
         }
     }
 
@@ -77,7 +93,7 @@ impl IpStore {
         let mut v4 = BTreeSet::new();
         let mut v6 = BTreeSet::new();
         for (svc, nets) in &self.entries {
-            if svc != CUSTOM && !services.iter().any(|s| s == svc) {
+            if !is_custom(svc) && !services.iter().any(|s| s == svc) {
                 continue;
             }
             for n in nets.keys() {
@@ -93,11 +109,14 @@ impl IpStore {
         )
     }
 
+    /// Entries per bucket; all custom buckets are summed under "custom".
     pub fn counts(&self) -> BTreeMap<String, usize> {
-        self.entries
-            .iter()
-            .map(|(k, v)| (k.clone(), v.len()))
-            .collect()
+        let mut out = BTreeMap::new();
+        for (k, v) in &self.entries {
+            let key = if is_custom(k) { CUSTOM } else { k.as_str() };
+            *out.entry(key.to_string()).or_default() += v.len();
+        }
+        out
     }
 }
 
@@ -138,24 +157,77 @@ mod tests {
         assert!(s.tables(&["claude".into()]).0.is_empty());
     }
 
+    fn ip(s: &str) -> IpAddr {
+        s.parse().unwrap()
+    }
+
     #[test]
     fn custom_always_included() {
         let mut s = IpStore::default();
-        s.set_custom(vec!["10.0.0.0/8".parse().unwrap()]);
+        s.set_custom(vec!["10.0.0.0/8".parse().unwrap()], &[]);
         let (v4, v6) = s.tables(&[]);
         assert_eq!(v4, vec!["10.0.0.0/8"]);
         assert!(v6.is_empty());
     }
 
     #[test]
-    fn custom_never_pruned_and_set_custom_replaces_literals() {
+    fn set_custom_replaces_literals_and_keeps_listed_hosts() {
         let mut s = IpStore::default();
-        s.set_custom(vec!["10.0.0.0/8".parse().unwrap()]);
-        s.insert("custom", "9.9.9.9".parse().unwrap(), 0);
+        let hosts = vec!["a.example".to_string()];
+        s.set_custom(vec!["10.0.0.0/8".parse().unwrap()], &hosts);
+        s.insert(&custom_host_key("a.example"), ip("192.0.2.1"), 0);
+        assert_eq!(s.tables(&[]).0, vec!["10.0.0.0/8", "192.0.2.1/32"]);
+        s.set_custom(vec!["172.16.0.0/12".parse().unwrap()], &hosts);
+        assert_eq!(s.tables(&[]).0, vec!["172.16.0.0/12", "192.0.2.1/32"]);
+        assert_eq!(s.counts()["custom"], 2);
+    }
+
+    #[test]
+    fn removing_custom_host_drops_only_its_ips() {
+        let mut s = IpStore::default();
+        let both = vec!["a.example".to_string(), "b.example".to_string()];
+        s.set_custom(vec![], &both);
+        s.insert(&custom_host_key("a.example"), ip("192.0.2.1"), 0);
+        s.insert(&custom_host_key("b.example"), ip("198.51.100.1"), 0);
+        s.insert(&custom_host_key("b.example"), ip("2001:db8::b"), 0);
+        s.set_custom(vec![], &["b.example".to_string()]);
+        assert_eq!(
+            s.tables(&[]),
+            (
+                vec!["198.51.100.1/32".into()],
+                vec!["2001:db8::b/128".into()]
+            )
+        );
+        s.set_custom(vec![], &[]);
+        assert_eq!(s.tables(&[]), (vec![], vec![]));
+    }
+
+    #[test]
+    fn legacy_resolved_custom_ips_are_dropped() {
+        // Before per-host buckets, resolved custom IPs went into "custom"
+        // unpinned and were never removed.
+        let mut s = IpStore::default();
+        s.insert("custom", ip("192.0.2.9"), 5);
+        s.set_custom(vec!["10.0.0.0/8".parse().unwrap()], &[]);
+        assert_eq!(s.tables(&[]).0, vec!["10.0.0.0/8"]);
+    }
+
+    #[test]
+    fn custom_host_ips_age_out_but_literals_do_not() {
+        let mut s = IpStore::default();
+        s.set_custom(vec!["10.0.0.0/8".parse().unwrap()], &["a.example".into()]);
+        s.insert(&custom_host_key("a.example"), ip("192.0.2.1"), 0);
         s.prune(10_000_000);
-        assert_eq!(s.tables(&[]).0, vec!["9.9.9.9/32", "10.0.0.0/8"]);
-        s.set_custom(vec!["172.16.0.0/12".parse().unwrap()]);
-        assert_eq!(s.tables(&[]).0, vec!["9.9.9.9/32", "172.16.0.0/12"]);
+        assert_eq!(s.tables(&[]).0, vec!["10.0.0.0/8"]);
+    }
+
+    #[test]
+    fn deselected_service_keeps_its_ips_but_leaves_the_tables() {
+        let mut s = IpStore::default();
+        s.insert("claude", ip("192.0.2.7"), 1);
+        assert_eq!(s.tables(&["claude".into()]).0, vec!["192.0.2.7/32"]);
+        assert!(s.tables(&[]).0.is_empty());
+        assert_eq!(s.counts()["claude"], 1);
     }
 
     #[test]
@@ -187,10 +259,10 @@ mod tests {
     #[test]
     fn cidr_dedupe() {
         let mut s = IpStore::default();
-        s.set_custom(vec![
-            "10.1.2.3/8".parse().unwrap(),
-            "10.0.0.0/8".parse().unwrap(),
-        ]);
+        s.set_custom(
+            vec!["10.1.2.3/8".parse().unwrap(), "10.0.0.0/8".parse().unwrap()],
+            &[],
+        );
         assert_eq!(s.tables(&[]).0, vec!["10.0.0.0/8"]);
         assert_eq!(s.counts()["custom"], 1);
     }
@@ -201,7 +273,7 @@ mod tests {
         s.seed(1);
         s.insert("claude", "1.2.3.4".parse().unwrap(), 50);
         s.insert("claude", "2606:4700::1".parse().unwrap(), 50);
-        s.set_custom(vec!["10.0.0.0/8".parse().unwrap()]);
+        s.set_custom(vec!["10.0.0.0/8".parse().unwrap()], &[]);
         let j = serde_json::to_string(&s).unwrap();
         let back: IpStore = serde_json::from_str(&j).unwrap();
         assert_eq!(s, back);
