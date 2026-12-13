@@ -198,12 +198,15 @@ fn run(cmd: &str, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// `-q` first so ~/.curlrc is ignored; `--noproxy *` so proxy env can't redirect it.
+const TRACE_CURL_ARGS: &[&str] = &["-q", "--noproxy", "*", "-sS", "-m", "3", "https://1.1.1.1/cdn-cgi/trace"];
+
 /// One-off, app-side exit-country lookup for onboarding.
 pub fn current_exit_country() -> Option<String> {
     let netstat = run("/usr/sbin/netstat", &["-rn", "-f", "inet"]).ok()?;
     let ifconfig = run("/sbin/ifconfig", &[]).ok()?;
     preselect(&detect_tunnel(&netstat, &ifconfig), || {
-        run("/usr/bin/curl", &["-sS", "-m", "3", "https://1.1.1.1/cdn-cgi/trace"])
+        run("/usr/bin/curl", TRACE_CURL_ARGS)
     })
 }
 
@@ -335,6 +338,14 @@ mod tests {
         assert_eq!(preselect(&full(), || Ok("garbage".into())), None);
         assert_eq!(preselect(&full(), || Ok("ip=1.2.3.4\nloc=XX\n".into())), None);
         assert_eq!(preselect(&full(), || Ok("ip=1.2.3.4\nloc=T1\n".into())), None);
+    }
+
+    #[test]
+    fn trace_curl_ignores_curlrc_and_proxies() {
+        assert_eq!(TRACE_CURL_ARGS[0], "-q");
+        assert!(TRACE_CURL_ARGS.windows(2).any(|w| w == ["--noproxy", "*"]));
+        assert!(TRACE_CURL_ARGS.windows(2).any(|w| w == ["-m", "3"]));
+        assert_eq!(TRACE_CURL_ARGS.last(), Some(&"https://1.1.1.1/cdn-cgi/trace"));
     }
 
     #[test]

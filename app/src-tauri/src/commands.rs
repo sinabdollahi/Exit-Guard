@@ -94,7 +94,10 @@ pub async fn install_helper(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn uninstall_helper(app: AppHandle) -> Result<(), String> {
-    pinned(&app, || ScriptInstaller::from_bundle().uninstall()).await
+    pinned(&app, || ScriptInstaller::from_bundle().uninstall()).await?;
+    // Don't leave a login item behind that relaunches (or points at a trashed) app.
+    let _ = app.autolaunch().disable();
+    Ok(())
 }
 
 /// Run `f` (which may show the admin password prompt) with the popover kept
