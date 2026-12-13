@@ -3,7 +3,9 @@ use crate::engine::Engine;
 use crate::event::Event;
 use crate::paths::Paths;
 use crate::pf::Pf;
-use exitguard_core::{parse_custom_list, preset, CustomEntry, Input, Request, Response};
+use exitguard_core::{
+    parse_custom_list, preset, Config, CustomEntry, Input, IpStore, Request, Response,
+};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::net::IpAddr;
@@ -24,6 +26,8 @@ pub struct Daemon<P: Pf> {
     uninstall_hook: Box<dyn FnMut(&Paths)>,
     token: Option<String>,
     last_dispatch: Option<u64>,
+    /// Set once uninstalled: every later event is dropped so nothing re-installs pf rules.
+    uninstalled: bool,
 }
 
 /// Writes `data` to a temp file next to `path` (same directory, created with
@@ -80,12 +84,21 @@ impl<P: Pf> Daemon<P> {
             uninstall_hook,
             token,
             last_dispatch: None,
+            uninstalled: false,
         };
         d.rebuild_hosts();
         d
     }
 
     pub fn handle(&mut self, ev: Event) {
+        if self.uninstalled {
+            if let Event::Request(_, reply) = ev {
+                let _ = reply.send(Response::Error {
+                    message: "uninstalled".into(),
+                });
+            }
+            return;
+        }
         match ev {
             Event::Input(i) => self.apply(i),
             Event::Resolved { service, ips } => self.resolved(&service, ips),
@@ -195,6 +208,11 @@ impl<P: Pf> Daemon<P> {
     }
 
     pub fn handle_request(&mut self, req: Request) -> Response {
+        if self.uninstalled {
+            return Response::Error {
+                message: "uninstalled".into(),
+            };
+        }
         match req {
             Request::Status => Response::Status(self.engine.status()),
             Request::SetEnabled { enabled } => {
@@ -230,11 +248,37 @@ impl<P: Pf> Daemon<P> {
             Request::Uninstall => {
                 self.engine.uninstall(self.token.as_deref());
                 self.token = None;
+                self.uninstalled = true;
                 (self.uninstall_hook)(&self.paths);
                 Response::Ok
             }
         }
     }
+}
+
+/// Startup token sequence: load rules, enable pf (new token), persist the new
+/// token, and only then release the previous run's token (if different). A
+/// failure before enable() leaves the old token held.
+pub fn start_engine<P: Pf>(
+    pf: P,
+    config: Config,
+    store: IpStore,
+    now: u64,
+    pf_conf: &str,
+    old_token: Option<&str>,
+    token_path: &Path,
+) -> Result<(Engine<P>, String), String> {
+    let mut engine = Engine::start(pf, config, store, now, pf_conf)?;
+    let token = engine.pf_mut().enable()?;
+    if let Err(e) = write_atomic(token_path, token.as_bytes(), 0o600) {
+        eprintln!("exitguardd: write token: {e}");
+    }
+    if let Some(old) = old_token.filter(|o| !o.is_empty() && *o != token) {
+        if let Err(e) = engine.pf_mut().release(old) {
+            eprintln!("exitguardd: release old token: {e}");
+        }
+    }
+    Ok((engine, token))
 }
 
 /// Reads a JSON file; `None` (logged) if missing or corrupt.
@@ -259,7 +303,7 @@ pub fn load_json<T: serde::de::DeserializeOwned>(path: &Path, what: &str) -> Opt
 mod tests {
     use super::*;
     use crate::pf::FakePf;
-    use exitguard_core::{Config, IpStore, Trace, Tunnel, TunnelDetect};
+    use exitguard_core::{Trace, Tunnel, TunnelDetect};
     use std::cell::Cell;
     use std::path::PathBuf;
     use std::rc::Rc;
@@ -545,5 +589,73 @@ mod tests {
         assert_eq!(h.d.handle_request(Request::Uninstall), Response::Ok);
         assert!(h.d.engine.pf().calls.contains(&"release:42".to_string()));
         assert!(h.removed.get());
+    }
+
+    #[test]
+    fn no_pf_calls_after_uninstall() {
+        let mut h = harness(true);
+        h.d.handle_request(Request::Uninstall);
+        h.d.engine.pf_mut().referenced = false;
+        h.d.engine.pf_mut().calls.clear();
+        h.d.handle(Event::AnchorTick);
+        h.d.handle(Event::Input(Input::Tunnel(TunnelDetect::None)));
+        h.d.handle(Event::Resolved {
+            service: "chatgpt".into(),
+            ips: vec!["1.2.3.4".parse().unwrap()],
+        });
+        let r = h.d.handle_request(Request::SetEnabled { enabled: true });
+        assert!(matches!(r, Response::Error { .. }));
+        let (tx, rx) = channel();
+        h.d.handle(Event::Request(Request::Status, tx));
+        assert!(matches!(rx.recv().unwrap(), Response::Error { .. }));
+        assert!(h.d.engine.pf().calls.is_empty());
+    }
+
+    fn cfg() -> Config {
+        Config {
+            enabled: true,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn old_token_released_only_after_new_enable() {
+        let h = harness(false);
+        let (mut e, tok) = start_engine(
+            FakePf::default(),
+            cfg(),
+            IpStore::default(),
+            1,
+            "",
+            Some("7"),
+            &h.dir.join("pf.token"),
+        )
+        .unwrap();
+        assert_eq!(tok, "1");
+        let c = &e.pf_mut().calls;
+        let en = c.iter().position(|x| x == "enable").unwrap();
+        let rel = c.iter().position(|x| x == "release:7").unwrap();
+        assert!(en < rel);
+        assert_eq!(fs::read_to_string(h.dir.join("pf.token")).unwrap(), "1");
+    }
+
+    #[test]
+    fn start_failure_keeps_old_token() {
+        let h = harness(false);
+        let pf = FakePf {
+            fail_on: vec!["load_main".into()],
+            ..Default::default()
+        };
+        let r = start_engine(
+            pf,
+            cfg(),
+            IpStore::default(),
+            1,
+            "",
+            Some("7"),
+            &h.dir.join("pf.token"),
+        );
+        assert!(r.is_err());
+        assert!(!h.dir.join("pf.token").exists());
     }
 }

@@ -8,11 +8,10 @@ mod resolver;
 mod server;
 mod watch;
 
-use daemon::{load_json, write_atomic, Daemon};
-use engine::Engine;
+use daemon::{load_json, start_engine, Daemon};
 use exitguard_core::{Config, IpStore};
 use paths::Paths;
-use pf::{Pf, PfCtl};
+use pf::PfCtl;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::process::{exit, Command};
@@ -67,28 +66,22 @@ fn main() {
     store.prune(now);
     store.seed(now);
 
-    // 3. Release the previous run's pf token, if any.
-    let mut pf = PfCtl;
-    if let Ok(old) = fs::read_to_string(&paths.token) {
-        let old = old.trim();
-        if !old.is_empty() {
-            if let Err(e) = pf.release(old) {
-                eprintln!("exitguardd: release old token: {e}");
-            }
-        }
-    }
-
-    // 4. Load rules (blocked/empty first), then enable pf.
+    // 3. Load rules and enable pf with a new token; only then release the
+    // previous run's token (a failure earlier keeps the old reference held).
+    let old_token = fs::read_to_string(&paths.token)
+        .ok()
+        .map(|t| t.trim().to_string());
     let pf_conf = fs::read_to_string(paths::PF_CONF).unwrap_or_else(|e| die("read pf.conf", e));
-    let mut engine =
-        Engine::start(pf, config, store, now, &pf_conf).unwrap_or_else(|e| die("engine start", e));
-    let token = engine
-        .pf_mut()
-        .enable()
-        .unwrap_or_else(|e| die("enable pf", e));
-    if let Err(e) = write_atomic(&paths.token, token.as_bytes(), 0o600) {
-        eprintln!("exitguardd: write token: {e}");
-    }
+    let (engine, token) = start_engine(
+        PfCtl,
+        config,
+        store,
+        now,
+        &pf_conf,
+        old_token.as_deref(),
+        &paths.token,
+    )
+    .unwrap_or_else(|e| die("engine start", e));
 
     // 5. Socket.
     let listener = server::bind(&paths.socket).unwrap_or_else(|e| die("bind socket", e));
