@@ -497,6 +497,22 @@ mod tests {
     }
 
     #[test]
+    fn resolved_ip_while_blocked_kills_its_states() {
+        let mut h = harness(true);
+        h.d.engine.pf_mut().calls.clear();
+        h.d.handle(Event::Resolved {
+            service: "chatgpt".into(),
+            ips: vec!["192.0.2.33".parse().unwrap()],
+        });
+        assert!(h
+            .d
+            .engine
+            .pf()
+            .calls
+            .contains(&"kill:192.0.2.33/32".to_string()));
+    }
+
+    #[test]
     fn anchor_tick_without_full_tunnel_schedules_nothing() {
         let mut h = harness(true);
         h.now.set(1000);

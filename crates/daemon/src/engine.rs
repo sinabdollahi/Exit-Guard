@@ -23,6 +23,8 @@ pub struct Engine<P: Pf> {
     dirty: bool,
     /// A state kill was skipped because rules failed to load.
     pending_kill: bool,
+    /// Table contents last sent to pf (v4, v6), to find newly added entries.
+    pushed: (Vec<String>, Vec<String>),
 }
 
 fn log_err(what: &str, r: Result<(), String>) {
@@ -63,6 +65,7 @@ impl<P: Pf> Engine<P> {
             current: rules,
             dirty: false,
             pending_kill: false,
+            pushed: (vec![], vec![]),
         };
         e.pf.load_main(&main_ruleset(pf_conf))?;
         e.load_rules()?;
@@ -86,6 +89,7 @@ impl<P: Pf> Engine<P> {
         let (v4, v6) = self.tables();
         let a = self.pf.replace_table("eg_v4", &v4);
         let b = self.pf.replace_table("eg_v6", &v6);
+        self.pushed = (v4, v6);
         a.and(b)
     }
 
@@ -99,7 +103,11 @@ impl<P: Pf> Engine<P> {
 
     fn kill_all(&mut self) {
         let (v4, v6) = self.tables();
-        for a in v4.iter().chain(v6.iter()) {
+        self.kill(v4.iter().chain(v6.iter()));
+    }
+
+    fn kill<'a>(&mut self, addrs: impl Iterator<Item = &'a String>) {
+        for a in addrs {
             log_err("kill states", self.pf.kill_states_to(a));
         }
     }
@@ -143,9 +151,32 @@ impl<P: Pf> Engine<P> {
         fx
     }
 
+    /// Pushes the tables. While Blocked, also kills states to entries that
+    /// were not in the tables before: block rules only stop new states, so a
+    /// flow opened before the address was guarded would otherwise survive.
     pub fn ips_changed(&mut self) {
+        let (old4, old6) = std::mem::take(&mut self.pushed);
         let r = self.push_tables();
         self.note("push tables", r);
+        if !matches!(self.machine.guard(), Guard::Blocked { .. }) {
+            return;
+        }
+        let (new4, new6) = self.pushed.clone();
+        let added: Vec<String> = new4
+            .into_iter()
+            .filter(|a| !old4.contains(a))
+            .chain(new6.into_iter().filter(|a| !old6.contains(a)))
+            .collect();
+        if added.is_empty() {
+            return;
+        }
+        if self.dirty {
+            // Rules or tables may not be in place yet; the watchdog kills
+            // everything in the tables once a re-apply succeeds.
+            self.pending_kill = true;
+        } else {
+            self.kill(added.iter());
+        }
     }
 
     pub fn set_services(&mut self, ids: Vec<String>) {
@@ -334,6 +365,79 @@ mod tests {
         assert_eq!(e.pf().calls, ["table:eg_v4:", "table:eg_v6:"]);
     }
 
+    fn kills(e: &Engine<FakePf>) -> Vec<String> {
+        e.pf()
+            .calls
+            .iter()
+            .filter(|c| c.starts_with("kill:"))
+            .cloned()
+            .collect()
+    }
+
+    #[test]
+    fn adding_service_while_blocked_kills_new_ips_only() {
+        let mut s = store();
+        s.insert("claude", "192.0.2.10".parse().unwrap(), 1);
+        s.insert("claude", "2001:db8::10".parse().unwrap(), 1);
+        let mut e = Engine::start(FakePf::default(), cfg(true), s, 1, "").unwrap();
+        assert_eq!(e.status().state, "blocked");
+        e.pf_mut().calls.clear();
+        e.set_services(vec!["chatgpt".into(), "claude".into()]);
+        assert_eq!(
+            e.pf().calls,
+            [
+                "table:eg_v4:104.18.32.47/32,192.0.2.10/32",
+                "table:eg_v6:2001:db8::10/128",
+                "kill:192.0.2.10/32",
+                "kill:2001:db8::10/128"
+            ]
+        );
+    }
+
+    #[test]
+    fn newly_resolved_ip_while_blocked_is_killed() {
+        let mut e = Engine::start(FakePf::default(), cfg(true), store(), 1, "").unwrap();
+        e.pf_mut().calls.clear();
+        e.store.insert("chatgpt", "198.51.100.7".parse().unwrap(), 2);
+        e.ips_changed();
+        assert_eq!(kills(&e), ["kill:198.51.100.7/32"]);
+    }
+
+    #[test]
+    fn new_custom_net_while_blocked_is_killed() {
+        let mut e = Engine::start(FakePf::default(), cfg(true), store(), 1, "").unwrap();
+        e.pf_mut().calls.clear();
+        e.set_custom(vec![CustomEntry::Net("198.51.100.0/24".parse().unwrap())]);
+        assert_eq!(kills(&e), ["kill:198.51.100.0/24"]);
+    }
+
+    #[test]
+    fn new_ips_while_disabled_are_not_killed() {
+        let mut e = Engine::start(FakePf::default(), cfg(false), store(), 1, "").unwrap();
+        e.pf_mut().calls.clear();
+        e.store.insert("chatgpt", "198.51.100.7".parse().unwrap(), 2);
+        e.ips_changed();
+        e.set_custom(vec![CustomEntry::Ip("192.0.2.1".parse().unwrap())]);
+        assert!(kills(&e).is_empty(), "{:?}", e.pf().calls);
+    }
+
+    #[test]
+    fn failed_push_of_new_ips_defers_kill_to_watchdog() {
+        let mut e = Engine::start(FakePf::default(), cfg(true), store(), 1, "").unwrap();
+        e.pf_mut().referenced = true;
+        e.pf_mut().fail_on = vec!["table:eg_v4".into()];
+        e.pf_mut().calls.clear();
+        e.store.insert("chatgpt", "198.51.100.7".parse().unwrap(), 2);
+        e.ips_changed();
+        assert!(kills(&e).is_empty());
+        e.pf_mut().calls.clear();
+        assert!(e.ensure_anchor());
+        assert_eq!(
+            kills(&e),
+            ["kill:104.18.32.47/32", "kill:198.51.100.7/32"]
+        );
+    }
+
     #[test]
     fn anchor_watchdog_reapplies() {
         let mut e = allowed_engine();
@@ -399,7 +503,8 @@ mod tests {
             [
                 "load_anchor:blocked",
                 "table:eg_v4:104.18.32.47/32",
-                "table:eg_v6:"
+                "table:eg_v6:",
+                "kill:104.18.32.47/32"
             ]
         );
         assert_eq!(e.status().last_error, None);
@@ -429,7 +534,12 @@ mod tests {
         assert_eq!(e.config.custom, entries);
         assert_eq!(
             e.pf().calls,
-            ["table:eg_v4:1.2.3.4/32,10.0.0.0/8", "table:eg_v6:"]
+            [
+                "table:eg_v4:1.2.3.4/32,10.0.0.0/8",
+                "table:eg_v6:",
+                "kill:1.2.3.4/32",
+                "kill:10.0.0.0/8"
+            ]
         );
     }
 
