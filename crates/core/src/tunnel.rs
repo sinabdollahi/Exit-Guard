@@ -71,21 +71,24 @@ pub fn detect_tunnel(netstat: &str, ifconfig: &str) -> TunnelDetect {
 
     // Full: default route via utun, or both halves of the default (0/1 + 128.0/1)
     // on the same utun. Only one half is treated as split.
-    let full_if = routes.iter().filter(|r| is_utun(r.netif)).find_map(|r| {
+    let full = routes.iter().filter(|r| is_utun(r.netif)).find_map(|r| {
         let both_halves = |a: &str, b: &str| {
             routes.iter().any(|x| x.netif == r.netif && x.dest == a)
                 && routes.iter().any(|x| x.netif == r.netif && x.dest == b)
         };
-        (r.dest == "default" || both_halves("0/1", "128.0/1")).then_some(r.netif)
+        let is_full =
+            (r.dest == "default" && !r.flags.contains('I')) || both_halves("0/1", "128.0/1");
+        if is_full {
+            inet_of(r.netif).map(|ip| (r.netif, ip))
+        } else {
+            None
+        }
     });
 
-    if let Some(ifname) = full_if {
-        let Some(local_ip) = inet_of(ifname) else {
-            return TunnelDetect::None;
-        };
+    if let Some((ifname, local_ip)) = full {
         let phys_gw = routes
             .iter()
-            .find(|r| r.dest == "default" && !is_utun(r.netif))
+            .find(|r| r.dest == "default" && !is_utun(r.netif) && !r.flags.contains('I'))
             .map(|r| r.gateway);
         let servers: Vec<(Ipv4Addr, &str)> = routes
             .iter()
@@ -168,6 +171,32 @@ mod tests {
                 assert_eq!(t.ifname, "utun7");
                 assert_eq!(t.server_ip, None);
             }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    const IF: &str = "utun5: flags=8051<UP>\n\tinet 172.31.77.36 --> 172.31.0.1 netmask 0xffff8000\nutun7: flags=8051<UP>\n";
+
+    #[test]
+    fn scoped_utun_default_is_not_full() {
+        let ns = "Destination Gateway Flags Netif Expire\n\
+default 192.168.1.1 UGScg en0\n\
+default link#20 UCSIg utun7\n";
+        let ifc = "utun7: flags=8051<UP>\n\tinet 172.31.77.37 --> 172.31.0.1 netmask 0xffff8000\n";
+        // fail-closed: link# gateway is ignored by the split rule, so None
+        assert_eq!(detect_tunnel(ns, ifc), TunnelDetect::None);
+    }
+
+    #[test]
+    fn inetless_candidate_before_valid_one_is_skipped() {
+        let ns = "Destination Gateway Flags Netif Expire\n\
+default 192.168.1.1 UGScg en0\n\
+0/1 172.31.0.1 UGScg utun7\n\
+128.0/1 172.31.0.1 UGSc utun7\n\
+0/1 172.31.0.1 UGScg utun5\n\
+128.0/1 172.31.0.1 UGSc utun5\n";
+        match detect_tunnel(ns, IF) {
+            TunnelDetect::Full(t) => assert_eq!(t.ifname, "utun5"),
             other => panic!("{other:?}"),
         }
     }
