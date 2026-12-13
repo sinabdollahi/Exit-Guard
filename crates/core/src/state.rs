@@ -20,8 +20,8 @@ pub enum Guard {
 pub enum Input {
     SetEnabled(bool),
     Tunnel(TunnelDetect),
-    CheckOk(Trace),
-    CheckFailed(String),
+    CheckOk { tunnel: Tunnel, trace: Trace },
+    CheckFailed { tunnel: Tunnel, error: String },
     Countries(Vec<String>),
 }
 
@@ -112,8 +112,8 @@ impl Machine {
         match input {
             Input::SetEnabled(_) => unreachable!(),
             Input::Tunnel(d) => self.on_tunnel(d),
-            Input::CheckOk(tr) => self.on_check_ok(tr),
-            Input::CheckFailed(msg) => self.on_check_failed(msg),
+            Input::CheckOk { tunnel, trace } => self.on_check_ok(tunnel, trace),
+            Input::CheckFailed { tunnel, error } => self.on_check_failed(tunnel, error),
             Input::Countries(c) => self.on_countries(c),
         }
     }
@@ -137,9 +137,10 @@ impl Machine {
                     Some(d) => blocked(reason_for(d)),
                     None => blocked("starting"),
                 };
+                // pf block rules do not tear down states opened while Disabled.
                 Effects {
                     rules: Some(RuleSet::Blocked),
-                    kill_states: false,
+                    kill_states: true,
                     check_now: true,
                 }
             }
@@ -163,11 +164,11 @@ impl Machine {
         }
     }
 
-    fn on_check_ok(&mut self, tr: Trace) -> Effects {
-        let tunnel = match self.tunnel() {
-            Some(t) => t.clone(),
-            None => return Effects::default(),
-        };
+    fn on_check_ok(&mut self, tunnel: Tunnel, tr: Trace) -> Effects {
+        // Ignore results measured under a tunnel that is no longer current.
+        if self.tunnel() != Some(&tunnel) {
+            return Effects::default();
+        }
         self.fails = 0;
         if loc_allowed(&tr.loc, &self.countries) {
             let was = std::mem::replace(
@@ -196,8 +197,8 @@ impl Machine {
         }
     }
 
-    fn on_check_failed(&mut self, msg: String) -> Effects {
-        if self.tunnel().is_none() {
+    fn on_check_failed(&mut self, tunnel: Tunnel, msg: String) -> Effects {
+        if self.tunnel() != Some(&tunnel) {
             return Effects::default();
         }
         self.fails = self.fails.saturating_add(1);
@@ -265,10 +266,26 @@ mod tests {
         Input::Tunnel(TunnelDetect::Full(t(ifn, ip, SRV)))
     }
 
+    fn cur() -> Tunnel {
+        t("utun5", "172.31.77.36", SRV)
+    }
+    fn ok(ip: &str, loc: &str) -> Input {
+        Input::CheckOk {
+            tunnel: cur(),
+            trace: tr(ip, loc),
+        }
+    }
+    fn fail(e: &str) -> Input {
+        Input::CheckFailed {
+            tunnel: cur(),
+            error: e.into(),
+        }
+    }
+
     fn allowed_machine() -> Machine {
         let mut m = Machine::new(true, vec!["GB".into()]);
         m.step(full("utun5", "172.31.77.36"));
-        m.step(Input::CheckOk(tr("203.0.113.10", "GB")));
+        m.step(ok("203.0.113.10", "GB"));
         assert!(matches!(m.guard(), Guard::Allowed { .. }));
         m
     }
@@ -285,7 +302,7 @@ mod tests {
                 check_now: true
             }
         );
-        let e = m.step(Input::CheckOk(tr("203.0.113.10", "GB")));
+        let e = m.step(ok("203.0.113.10", "GB"));
         assert_eq!(
             e.rules,
             Some(RuleSet::Allowed {
@@ -299,7 +316,10 @@ mod tests {
     fn disallowed_country_blocks() {
         let mut m = allowed_machine();
         m.step(full("utun5", "172.31.77.37"));
-        let e = m.step(Input::CheckOk(tr("203.0.113.11", "DE")));
+        let e = m.step(Input::CheckOk {
+            tunnel: t("utun5", "172.31.77.37", SRV),
+            trace: tr("203.0.113.11", "DE"),
+        });
         // Blocked -> Blocked: reason only, nothing to load or kill.
         assert_eq!(e, Effects::default());
         assert_eq!(
@@ -311,14 +331,14 @@ mod tests {
         // From a fresh machine too.
         let mut m = Machine::new(true, vec!["GB".into()]);
         m.step(full("utun5", "172.31.77.36"));
-        m.step(Input::CheckOk(tr("203.0.113.11", "DE")));
+        m.step(ok("203.0.113.11", "DE"));
         assert!(matches!(m.guard(), Guard::Blocked { .. }));
     }
 
     #[test]
     fn allowed_then_disallowed_country_blocks_and_kills() {
         let mut m = allowed_machine();
-        let e = m.step(Input::CheckOk(tr("203.0.113.11", "DE")));
+        let e = m.step(ok("203.0.113.11", "DE"));
         assert_eq!(
             e,
             Effects {
@@ -356,7 +376,7 @@ mod tests {
     #[test]
     fn exit_ip_change_same_country_kills_but_stays_allowed() {
         let mut m = allowed_machine();
-        let e = m.step(Input::CheckOk(tr("203.0.113.20", "GB")));
+        let e = m.step(ok("203.0.113.20", "GB"));
         assert_eq!(
             e,
             Effects {
@@ -370,16 +390,13 @@ mod tests {
             g => panic!("{g:?}"),
         }
         // Same IP again: no-op.
-        assert_eq!(
-            m.step(Input::CheckOk(tr("203.0.113.20", "GB"))),
-            Effects::default()
-        );
+        assert_eq!(m.step(ok("203.0.113.20", "GB")), Effects::default());
     }
 
     #[test]
     fn two_failures_block() {
         let mut m = allowed_machine();
-        let e = m.step(Input::CheckFailed("timeout".into()));
+        let e = m.step(fail("timeout"));
         assert_eq!(
             e,
             Effects {
@@ -389,7 +406,7 @@ mod tests {
             }
         );
         assert!(matches!(m.guard(), Guard::Allowed { .. }));
-        let e = m.step(Input::CheckFailed("timeout".into()));
+        let e = m.step(fail("timeout"));
         assert_eq!(
             e,
             Effects {
@@ -409,9 +426,9 @@ mod tests {
     #[test]
     fn success_resets_failure_count() {
         let mut m = allowed_machine();
-        m.step(Input::CheckFailed("x".into()));
-        m.step(Input::CheckOk(tr("203.0.113.10", "GB")));
-        let e = m.step(Input::CheckFailed("x".into()));
+        m.step(fail("x"));
+        m.step(ok("203.0.113.10", "GB"));
+        let e = m.step(fail("x"));
         assert!(e.check_now);
         assert!(matches!(m.guard(), Guard::Allowed { .. }));
     }
@@ -419,16 +436,10 @@ mod tests {
     #[test]
     fn checks_without_full_tunnel_are_ignored() {
         let mut m = Machine::new(true, vec!["GB".into()]);
-        assert_eq!(
-            m.step(Input::CheckOk(tr("203.0.113.10", "GB"))),
-            Effects::default()
-        );
-        assert_eq!(m.step(Input::CheckFailed("x".into())), Effects::default());
+        assert_eq!(m.step(ok("203.0.113.10", "GB")), Effects::default());
+        assert_eq!(m.step(fail("x")), Effects::default());
         m.step(Input::Tunnel(TunnelDetect::SplitOnly("utun4".into())));
-        assert_eq!(
-            m.step(Input::CheckOk(tr("203.0.113.10", "GB"))),
-            Effects::default()
-        );
+        assert_eq!(m.step(ok("203.0.113.10", "GB")), Effects::default());
         assert!(matches!(m.guard(), Guard::Blocked { .. }));
     }
 
@@ -509,18 +520,84 @@ mod tests {
         let e = m.step(Input::SetEnabled(true));
         assert_eq!(e.rules, Some(RuleSet::Blocked));
         assert!(e.check_now);
+        assert!(e.kill_states);
         assert!(matches!(m.guard(), Guard::Blocked { .. }));
+    }
+
+    #[test]
+    fn enable_kills_states() {
+        let mut m = Machine::new(false, vec!["GB".into()]);
+        let e = m.step(Input::SetEnabled(true));
+        assert_eq!(
+            e,
+            Effects {
+                rules: Some(RuleSet::Blocked),
+                kill_states: true,
+                check_now: true
+            }
+        );
+    }
+
+    #[test]
+    fn stale_check_after_tunnel_change_is_ignored() {
+        let mut m = allowed_machine();
+        m.step(full("utun5", "172.31.77.99"));
+        let e = m.step(ok("203.0.113.10", "GB"));
+        assert_eq!(e, Effects::default());
+        assert!(matches!(m.guard(), Guard::Blocked { .. }));
+        let e = m.step(fail("late"));
+        assert_eq!(e, Effects::default());
+    }
+
+    #[test]
+    fn stale_check_after_reenable_is_ignored() {
+        let mut m = allowed_machine();
+        m.step(Input::SetEnabled(false));
+        m.step(full("utun5", "172.31.77.99"));
+        m.step(Input::SetEnabled(true));
+        let e = m.step(ok("203.0.113.10", "GB"));
+        assert_eq!(e, Effects::default());
+        assert!(matches!(m.guard(), Guard::Blocked { .. }));
+    }
+
+    #[test]
+    fn server_ip_only_change_is_a_change() {
+        let mut m = allowed_machine();
+        let e = m.step(Input::Tunnel(TunnelDetect::Full(t(
+            "utun5",
+            "172.31.77.36",
+            Some("198.51.100.38"),
+        ))));
+        assert_eq!(
+            e,
+            Effects {
+                rules: Some(RuleSet::Blocked),
+                kill_states: true,
+                check_now: true
+            }
+        );
+        assert_eq!(m.step(ok("203.0.113.10", "GB")), Effects::default());
+    }
+
+    #[test]
+    fn late_check_after_vpn_drop_is_ignored() {
+        let mut m = allowed_machine();
+        m.step(Input::Tunnel(TunnelDetect::None));
+        assert_eq!(m.step(ok("203.0.113.10", "GB")), Effects::default());
+        assert_eq!(
+            m.guard(),
+            &Guard::Blocked {
+                reason: "No VPN connected".into()
+            }
+        );
     }
 
     #[test]
     fn disabled_ignores_inputs() {
         let mut m = Machine::new(false, vec!["GB".into()]);
         assert_eq!(m.step(full("utun5", "172.31.77.36")), Effects::default());
-        assert_eq!(
-            m.step(Input::CheckOk(tr("203.0.113.10", "GB"))),
-            Effects::default()
-        );
-        assert_eq!(m.step(Input::CheckFailed("x".into())), Effects::default());
+        assert_eq!(m.step(ok("203.0.113.10", "GB")), Effects::default());
+        assert_eq!(m.step(fail("x")), Effects::default());
         assert_eq!(m.guard(), &Guard::Disabled);
     }
 
