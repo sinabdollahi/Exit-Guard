@@ -12,6 +12,12 @@ pub trait Pf {
     fn replace_table(&mut self, table: &str, addrs: &[String]) -> Result<(), String>;
     fn kill_states_to(&mut self, addr: &str) -> Result<(), String>;
     fn anchor_referenced(&mut self) -> Result<bool, String>;
+    /// Whether pf is enabled (`pfctl -s info`).
+    fn is_enabled(&mut self) -> Result<bool, String>;
+    /// Number of rules loaded in our anchor.
+    fn anchor_rule_count(&mut self) -> Result<usize, String>;
+    /// Number of addresses in one of our tables (0 if it no longer exists).
+    fn table_len(&mut self, table: &str) -> Result<usize, String>;
 }
 
 /// Real implementation: shells out to `/sbin/pfctl` (requires root).
@@ -73,6 +79,25 @@ pub fn parse_token(text: &str) -> Option<String> {
     })
 }
 
+/// Reads the `Status:` line of `pfctl -s info` output.
+pub fn parse_enabled(text: &str) -> Option<bool> {
+    let rest = text
+        .lines()
+        .find_map(|l| l.trim_start().strip_prefix("Status:"))?
+        .trim_start();
+    if rest.starts_with("Enabled") {
+        Some(true)
+    } else if rest.starts_with("Disabled") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn count_lines(text: &str) -> usize {
+    text.lines().filter(|l| !l.trim().is_empty()).count()
+}
+
 /// Address argument for `-k`: single hosts lose their `/32` or `/128`.
 pub fn kill_arg(addr: &str) -> &str {
     addr.strip_suffix("/32")
@@ -119,8 +144,28 @@ impl Pf for PfCtl {
         let (so, _) = run(&["-sr"], None)?;
         Ok(so.contains(&format!("anchor \"{ANCHOR}\"")))
     }
+
+    fn is_enabled(&mut self) -> Result<bool, String> {
+        let (so, _) = run(&["-s", "info"], None)?;
+        parse_enabled(&so).ok_or_else(|| "no Status line in pfctl -s info".to_string())
+    }
+
+    fn anchor_rule_count(&mut self) -> Result<usize, String> {
+        let (so, _) = run(&["-a", ANCHOR, "-sr"], None)?;
+        Ok(count_lines(&so))
+    }
+
+    fn table_len(&mut self, table: &str) -> Result<usize, String> {
+        match run(&["-a", ANCHOR, "-t", table, "-T", "show"], None) {
+            Ok((so, _)) => Ok(count_lines(&so)),
+            Err(e) if e.contains("does not exist") => Ok(0),
+            Err(e) => Err(e),
+        }
+    }
 }
 
+/// Records mutating calls; queries are answered from the simulated pf state
+/// below and are not recorded.
 #[cfg(test)]
 #[derive(Default)]
 pub struct FakePf {
@@ -128,6 +173,14 @@ pub struct FakePf {
     pub referenced: bool,
     /// Call-string prefixes; the next call matching one fails (once, unrecorded).
     pub fail_on: Vec<String>,
+    /// Simulates `pfctl -d` by another program.
+    pub disabled: bool,
+    /// Rules in the anchor, as set by the last successful load_anchor.
+    pub anchor_rules: usize,
+    /// Table sizes, as set by the last successful replace_table.
+    pub tables: std::collections::BTreeMap<String, usize>,
+    /// Number of read-only queries made.
+    pub queries: usize,
 }
 
 #[cfg(test)]
@@ -149,6 +202,7 @@ impl Pf for FakePf {
     }
     fn enable(&mut self) -> Result<String, String> {
         self.calls.push("enable".into());
+        self.disabled = false;
         Ok("1".into())
     }
     fn release(&mut self, token: &str) -> Result<(), String> {
@@ -162,16 +216,37 @@ impl Pf for FakePf {
         } else {
             "empty"
         };
-        self.rec(format!("load_anchor:{kind}"))
+        self.rec(format!("load_anchor:{kind}"))?;
+        self.anchor_rules = match kind {
+            "allowed" => 2,
+            "blocked" => 1,
+            _ => 0,
+        };
+        Ok(())
     }
     fn replace_table(&mut self, table: &str, addrs: &[String]) -> Result<(), String> {
-        self.rec(format!("table:{table}:{}", addrs.join(",")))
+        self.rec(format!("table:{table}:{}", addrs.join(",")))?;
+        self.tables.insert(table.to_string(), addrs.len());
+        Ok(())
     }
     fn kill_states_to(&mut self, addr: &str) -> Result<(), String> {
         self.rec(format!("kill:{addr}"))
     }
     fn anchor_referenced(&mut self) -> Result<bool, String> {
+        self.queries += 1;
         Ok(self.referenced)
+    }
+    fn is_enabled(&mut self) -> Result<bool, String> {
+        self.queries += 1;
+        Ok(!self.disabled)
+    }
+    fn anchor_rule_count(&mut self) -> Result<usize, String> {
+        self.queries += 1;
+        Ok(self.anchor_rules)
+    }
+    fn table_len(&mut self, table: &str) -> Result<usize, String> {
+        self.queries += 1;
+        Ok(self.tables.get(table).copied().unwrap_or(0))
     }
 }
 
@@ -200,6 +275,18 @@ mod tests {
         let (args, stdin) = table_args("eg_v6", &[]);
         assert_eq!(args, ["-a", "exitguard", "-t", "eg_v6", "-T", "flush"]);
         assert_eq!(stdin, None);
+    }
+
+    #[test]
+    fn enabled_status_parsing() {
+        let on = "Status: Enabled for 0 days 00:01:02           Debug: Urgent\n\nState Table\n";
+        assert_eq!(parse_enabled(on), Some(true));
+        assert_eq!(
+            parse_enabled("No ALTQ support in kernel\nStatus: Disabled for 0 days\n"),
+            Some(false)
+        );
+        assert_eq!(parse_enabled("garbage"), None);
+        assert_eq!(count_lines("a\n\n  b\n"), 2);
     }
 
     #[test]

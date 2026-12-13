@@ -127,6 +127,11 @@ impl<P: Pf> Daemon<P> {
 
     fn tick(&mut self) {
         self.engine.ensure_anchor();
+        if let Some(t) = self.engine.take_new_token() {
+            let old = self.token.replace(t.clone());
+            self.engine
+                .swap_token(&t, old.as_deref(), &self.paths.token);
+        }
         if self.engine.machine.tunnel().is_none() {
             return;
         }
@@ -270,14 +275,7 @@ pub fn start_engine<P: Pf>(
 ) -> Result<(Engine<P>, String), String> {
     let mut engine = Engine::start(pf, config, store, now, pf_conf)?;
     let token = engine.pf_mut().enable()?;
-    if let Err(e) = write_atomic(token_path, token.as_bytes(), 0o600) {
-        eprintln!("exitguardd: write token: {e}");
-    }
-    if let Some(old) = old_token.filter(|o| !o.is_empty() && *o != token) {
-        if let Err(e) = engine.pf_mut().release(old) {
-            eprintln!("exitguardd: release old token: {e}");
-        }
-    }
+    engine.swap_token(&token, old_token, token_path);
     Ok((engine, token))
 }
 
@@ -542,6 +540,43 @@ mod tests {
         h.d.engine.pf_mut().calls.clear();
         h.d.handle(Event::AnchorTick);
         assert_eq!(h.d.engine.pf().calls[0], "load_main");
+    }
+
+    #[test]
+    fn watchdog_reenable_persists_new_token_and_releases_old() {
+        let mut h = harness(true);
+        h.d.engine.pf_mut().referenced = true;
+        h.d.engine.pf_mut().disabled = true;
+        h.d.engine.pf_mut().calls.clear();
+        for _ in 0..crate::engine::WATCH_CYCLE {
+            h.d.handle(Event::AnchorTick);
+        }
+        assert_eq!(fs::read_to_string(h.dir.join("pf.token")).unwrap(), "1");
+        let c = &h.d.engine.pf().calls;
+        let en = c.iter().position(|x| x == "enable").unwrap();
+        let rel = c.iter().position(|x| x == "release:42").unwrap();
+        assert!(en < rel);
+        // Uninstall now releases the new token.
+        h.d.engine.pf_mut().calls.clear();
+        h.d.handle_request(Request::Uninstall);
+        assert!(h.d.engine.pf().calls.contains(&"release:1".to_string()));
+    }
+
+    #[test]
+    fn token_write_failure_keeps_old_token_held() {
+        let h = harness(false);
+        let (mut e, tok) = start_engine(
+            FakePf::default(),
+            cfg(),
+            IpStore::default(),
+            1,
+            "",
+            Some("7"),
+            &h.dir.join("missing-dir").join("pf.token"),
+        )
+        .unwrap();
+        assert_eq!(tok, "1");
+        assert!(!e.pf_mut().calls.contains(&"release:7".to_string()));
     }
 
     #[test]

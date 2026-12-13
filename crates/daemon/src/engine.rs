@@ -5,6 +5,9 @@ use exitguard_core::{
 };
 use ipnet::IpNet;
 const FW_ERR: &str = "Firewall update failed, retrying: ";
+const PF_RESET: &str = "pf was reset by another program";
+/// Watchdog ticks per full check cycle (see `ensure_anchor`).
+pub const WATCH_CYCLE: u64 = 6;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -25,6 +28,10 @@ pub struct Engine<P: Pf> {
     pending_kill: bool,
     /// Table contents last sent to pf (v4, v6), to find newly added entries.
     pushed: (Vec<String>, Vec<String>),
+    /// Watchdog tick counter, selects the rotating check.
+    tick: u64,
+    /// pf token from a re-enable by the watchdog, for the daemon to persist.
+    new_token: Option<String>,
 }
 
 fn log_err(what: &str, r: Result<(), String>) {
@@ -66,6 +73,8 @@ impl<P: Pf> Engine<P> {
             dirty: false,
             pending_kill: false,
             pushed: (vec![], vec![]),
+            tick: 0,
+            new_token: None,
         };
         e.pf.load_main(&main_ruleset(pf_conf))?;
         e.load_rules()?;
@@ -225,24 +234,79 @@ impl<P: Pf> Engine<P> {
         }
     }
 
-    /// Watchdog: re-applies main ruleset (only if the anchor reference
-    /// vanished), anchor and tables if the reference is missing or a previous
-    /// pf update failed. Runs any deferred kill after a successful re-apply.
+    /// Persists a new pf token, then releases `old` (if different). If the
+    /// write fails the old token stays held: the file still names it, so the
+    /// next start can release it.
+    pub fn swap_token(&mut self, new: &str, old: Option<&str>, path: &std::path::Path) {
+        if let Err(e) = crate::daemon::write_atomic(path, new.as_bytes(), 0o600) {
+            eprintln!("exitguardd: write token: {e}");
+            return;
+        }
+        if let Some(old) = old.filter(|o| !o.is_empty() && *o != new) {
+            log_err("release old token", self.pf.release(old));
+        }
+    }
+
+    /// A pf token obtained by a watchdog re-enable, once.
+    pub fn take_new_token(&mut self) -> Option<String> {
+        self.new_token.take()
+    }
+
+    /// True if one of the cheap rotating checks finds our anchor contents
+    /// gone. Odd ticks check the anchor rules, then each table, in turn.
+    fn anchor_flushed(&mut self) -> bool {
+        if self.current == RuleSet::Empty {
+            return false;
+        }
+        let empty = |r: Result<usize, String>| matches!(r, Ok(0));
+        match self.tick % WATCH_CYCLE {
+            1 => empty(self.pf.anchor_rule_count()),
+            3 if !self.pushed.0.is_empty() => empty(self.pf.table_len("eg_v4")),
+            5 if !self.pushed.1.is_empty() => empty(self.pf.table_len("eg_v6")),
+            _ => false,
+        }
+    }
+
+    /// Watchdog, run every second. At most two pfctl queries per tick: the
+    /// anchor reference every tick, plus pf status on even ticks or one of
+    /// the anchor contents (rules, v4 table, v6 table) on odd ticks. If
+    /// another program disabled pf or removed the reference, rules or
+    /// tables, re-enables pf, reloads everything, kills states to guarded
+    /// addresses and reports it. Also retries a previous failed pf update.
     /// Returns true if it tried to re-apply.
     pub fn ensure_anchor(&mut self) -> bool {
         let missing = !matches!(self.pf.anchor_referenced(), Ok(true));
-        if !missing && !self.dirty {
+        let disabled = self.tick.is_multiple_of(2) && matches!(self.pf.is_enabled(), Ok(false));
+        let flushed = self.tick % 2 == 1 && self.anchor_flushed();
+        self.tick = self.tick.wrapping_add(1);
+        let reset = missing || disabled || flushed;
+        if !reset && !self.dirty {
             return false;
         }
         self.dirty = false;
+        if disabled {
+            match self.pf.enable() {
+                Ok(t) => self.new_token = Some(t),
+                Err(e) => self.note("re-enable pf", Err(e)),
+            }
+        }
         if missing {
             let r = self.pf.load_main(&main_ruleset(&self.pf_conf));
             self.note("reload main", r);
         }
         let r = self.load_rules();
         self.note("reload anchor", r);
+        if reset {
+            eprintln!("exitguardd: {PF_RESET}; re-applied");
+            // Flows may have opened while our rules were not enforced.
+            if !matches!(self.machine.guard(), Guard::Disabled) {
+                self.pending_kill = true;
+            }
+        }
         if !self.dirty {
-            if self
+            if reset {
+                self.last_error = Some(PF_RESET.to_string());
+            } else if self
                 .last_error
                 .as_deref()
                 .is_some_and(|e| e.starts_with(FW_ERR))
@@ -398,7 +462,8 @@ mod tests {
     fn newly_resolved_ip_while_blocked_is_killed() {
         let mut e = Engine::start(FakePf::default(), cfg(true), store(), 1, "").unwrap();
         e.pf_mut().calls.clear();
-        e.store.insert("chatgpt", "198.51.100.7".parse().unwrap(), 2);
+        e.store
+            .insert("chatgpt", "198.51.100.7".parse().unwrap(), 2);
         e.ips_changed();
         assert_eq!(kills(&e), ["kill:198.51.100.7/32"]);
     }
@@ -415,7 +480,8 @@ mod tests {
     fn new_ips_while_disabled_are_not_killed() {
         let mut e = Engine::start(FakePf::default(), cfg(false), store(), 1, "").unwrap();
         e.pf_mut().calls.clear();
-        e.store.insert("chatgpt", "198.51.100.7".parse().unwrap(), 2);
+        e.store
+            .insert("chatgpt", "198.51.100.7".parse().unwrap(), 2);
         e.ips_changed();
         e.set_custom(vec![CustomEntry::Ip("192.0.2.1".parse().unwrap())]);
         assert!(kills(&e).is_empty(), "{:?}", e.pf().calls);
@@ -427,15 +493,96 @@ mod tests {
         e.pf_mut().referenced = true;
         e.pf_mut().fail_on = vec!["table:eg_v4".into()];
         e.pf_mut().calls.clear();
-        e.store.insert("chatgpt", "198.51.100.7".parse().unwrap(), 2);
+        e.store
+            .insert("chatgpt", "198.51.100.7".parse().unwrap(), 2);
         e.ips_changed();
         assert!(kills(&e).is_empty());
         e.pf_mut().calls.clear();
         assert!(e.ensure_anchor());
+        assert_eq!(kills(&e), ["kill:104.18.32.47/32", "kill:198.51.100.7/32"]);
+    }
+
+    /// Runs the watchdog for up to one full check cycle; true if any tick
+    /// re-applied.
+    fn watch_cycle(e: &mut Engine<FakePf>) -> bool {
+        (0..WATCH_CYCLE).any(|_| e.ensure_anchor())
+    }
+
+    const RESET: &str = "pf was reset by another program";
+
+    #[test]
+    fn watchdog_is_cheap_and_quiet_when_pf_is_intact() {
+        let mut e = Engine::start(FakePf::default(), cfg(true), store(), 1, "").unwrap();
+        e.pf_mut().referenced = true;
+        e.pf_mut().calls.clear();
+        for _ in 0..3 * WATCH_CYCLE {
+            let before = e.pf().queries;
+            assert!(!e.ensure_anchor());
+            assert!(e.pf().queries - before <= 2);
+        }
+        assert!(e.pf().calls.is_empty());
+        assert_eq!(e.status().last_error, None);
+    }
+
+    #[test]
+    fn watchdog_reenables_pf_disabled_by_another_program() {
+        let mut e = Engine::start(FakePf::default(), cfg(true), store(), 1, "").unwrap();
+        e.pf_mut().referenced = true;
+        e.pf_mut().disabled = true;
+        e.pf_mut().calls.clear();
+        assert!(watch_cycle(&mut e));
         assert_eq!(
-            kills(&e),
-            ["kill:104.18.32.47/32", "kill:198.51.100.7/32"]
+            e.pf().calls,
+            [
+                "enable",
+                "load_anchor:blocked",
+                "table:eg_v4:104.18.32.47/32",
+                "table:eg_v6:",
+                "kill:104.18.32.47/32"
+            ]
         );
+        assert_eq!(e.take_new_token().as_deref(), Some("1"));
+        assert_eq!(e.take_new_token(), None);
+        assert_eq!(e.status().last_error.as_deref(), Some(RESET));
+    }
+
+    #[test]
+    fn watchdog_reloads_flushed_anchor_rules() {
+        let mut e = allowed_engine();
+        e.pf_mut().referenced = true;
+        e.pf_mut().anchor_rules = 0;
+        e.pf_mut().calls.clear();
+        assert!(watch_cycle(&mut e));
+        assert_eq!(e.pf().calls[0], "load_anchor:allowed");
+        assert!(e.pf().calls.contains(&"kill:104.18.32.47/32".to_string()));
+        assert_eq!(e.status().last_error.as_deref(), Some(RESET));
+        e.pf_mut().calls.clear();
+        assert!(!watch_cycle(&mut e));
+        assert!(e.pf().calls.is_empty());
+    }
+
+    #[test]
+    fn watchdog_refills_emptied_table() {
+        let mut e = Engine::start(FakePf::default(), cfg(true), store(), 1, "").unwrap();
+        e.pf_mut().referenced = true;
+        e.pf_mut().tables.insert("eg_v4".into(), 0);
+        e.pf_mut().calls.clear();
+        assert!(watch_cycle(&mut e));
+        assert!(e
+            .pf()
+            .calls
+            .contains(&"table:eg_v4:104.18.32.47/32".to_string()));
+        assert_eq!(e.status().last_error.as_deref(), Some(RESET));
+    }
+
+    #[test]
+    fn watchdog_ignores_empty_anchor_while_disabled() {
+        let mut e = Engine::start(FakePf::default(), cfg(false), store(), 1, "").unwrap();
+        e.pf_mut().referenced = true;
+        e.pf_mut().tables.clear();
+        e.pf_mut().calls.clear();
+        assert!(!watch_cycle(&mut e));
+        assert!(e.pf().calls.is_empty());
     }
 
     #[test]
@@ -453,8 +600,13 @@ mod tests {
                 "load_main",
                 "load_anchor:allowed",
                 "table:eg_v4:104.18.32.47/32",
-                "table:eg_v6:"
+                "table:eg_v6:",
+                "kill:104.18.32.47/32"
             ]
+        );
+        assert_eq!(
+            e.status().last_error.as_deref(),
+            Some("pf was reset by another program")
         );
     }
 
