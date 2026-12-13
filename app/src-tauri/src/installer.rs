@@ -236,23 +236,33 @@ fn run(cmd: &str, args: &[&str]) -> Result<String, String> {
 }
 
 /// `-q` first so ~/.curlrc is ignored; `--noproxy *` so proxy env can't redirect it.
-const TRACE_CURL_ARGS: &[&str] = &[
-    "-q",
-    "--noproxy",
-    "*",
-    "-sS",
-    "-m",
-    "3",
+const TRACE_CURL_ARGS: &[&str] = &["-q", "--noproxy", "*", "-sS", "-m", "3"];
+
+/// Regular Cloudflare host first (some VPNs block TLS to 1.1.1.1), IP as fallback.
+const TRACE_URLS: [&str; 2] = [
+    "https://www.cloudflare.com/cdn-cgi/trace",
     "https://1.1.1.1/cdn-cgi/trace",
 ];
+
+fn fetch_trace() -> Result<String, String> {
+    let mut last = String::new();
+    for url in TRACE_URLS {
+        let mut args = TRACE_CURL_ARGS.to_vec();
+        args.push(url);
+        match run("/usr/bin/curl", &args) {
+            Ok(body) if parse_trace(&body).is_ok() => return Ok(body),
+            Ok(_) => last = format!("unexpected trace reply from {url}"),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
+}
 
 /// One-off, app-side exit-country lookup for onboarding.
 pub fn current_exit_country() -> Option<String> {
     let netstat = run("/usr/sbin/netstat", &["-rn", "-f", "inet"]).ok()?;
     let ifconfig = run("/sbin/ifconfig", &[]).ok()?;
-    preselect(&detect_tunnel(&netstat, &ifconfig), || {
-        run("/usr/bin/curl", TRACE_CURL_ARGS)
-    })
+    preselect(&detect_tunnel(&netstat, &ifconfig), fetch_trace)
 }
 
 #[cfg(test)]
@@ -459,14 +469,20 @@ mod tests {
     }
 
     #[test]
+    fn trace_tries_cloudflare_host_then_ip() {
+        assert_eq!(
+            TRACE_URLS,
+            [
+                "https://www.cloudflare.com/cdn-cgi/trace",
+                "https://1.1.1.1/cdn-cgi/trace",
+            ]
+        );
+    }
+    #[test]
     fn trace_curl_ignores_curlrc_and_proxies() {
         assert_eq!(TRACE_CURL_ARGS[0], "-q");
         assert!(TRACE_CURL_ARGS.windows(2).any(|w| w == ["--noproxy", "*"]));
         assert!(TRACE_CURL_ARGS.windows(2).any(|w| w == ["-m", "3"]));
-        assert_eq!(
-            TRACE_CURL_ARGS.last(),
-            Some(&"https://1.1.1.1/cdn-cgi/trace")
-        );
     }
 
     #[test]

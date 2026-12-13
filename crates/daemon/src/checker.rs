@@ -9,7 +9,11 @@ pub struct CheckJob {
     pub tunnel: Tunnel,
 }
 
-const URLS: [&str; 2] = [
+/// The regular Cloudflare host first: some VPNs block TLS to the 1.1.1.1 /
+/// 1.0.0.1 DoH addresses. The IPs remain as fallbacks in case that host shares
+/// an address with a guarded service (blocked while not Allowed).
+const URLS: [&str; 3] = [
+    "https://www.cloudflare.com/cdn-cgi/trace",
     "https://1.1.1.1/cdn-cgi/trace",
     "https://1.0.0.1/cdn-cgi/trace",
 ];
@@ -96,6 +100,20 @@ mod tests {
     fn live_check_through_tunnel() {
         let t = check(&std::env::var("EG_IF").unwrap_or("utun5".into())).unwrap();
         assert_eq!(t.loc.len(), 2);
+    }
+    #[test]
+    fn hostname_endpoint_first_then_ip_fallbacks() {
+        // Some VPNs block TLS to 1.1.1.1/1.0.0.1 (DoH endpoints), so the
+        // regular Cloudflare host goes first; the IPs stay as fallbacks in
+        // case that host shares an address with a guarded (blocked) service.
+        assert_eq!(
+            URLS,
+            [
+                "https://www.cloudflare.com/cdn-cgi/trace",
+                "https://1.1.1.1/cdn-cgi/trace",
+                "https://1.0.0.1/cdn-cgi/trace",
+            ]
+        );
     }
     #[test]
     fn curl_args_for_utun5() {

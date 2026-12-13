@@ -310,14 +310,18 @@ that only routes some networks is reported as "VPN does not route all traffic" a
 ### Checking the exit country through the tunnel
 
 Every 5 seconds while a tunnel exists, and immediately on any tunnel change, the helper fetches
-`https://1.1.1.1/cdn-cgi/trace` (fallback `https://1.0.0.1/cdn-cgi/trace`) with `curl`, bound to
-the tunnel interface and with a 3 s timeout. The answer contains `ip=` (your exit IP) and `loc=`
+`https://www.cloudflare.com/cdn-cgi/trace` (fallbacks `https://1.1.1.1/cdn-cgi/trace` and
+`https://1.0.0.1/cdn-cgi/trace`) with `curl`, bound to the tunnel interface and with a 3 s timeout.
+Some VPNs block encrypted connections to `1.1.1.1`/`1.0.0.1` because they are DNS-over-HTTPS
+servers, which is why the regular Cloudflare host goes first. The answer contains `ip=` (your exit IP) and `loc=`
 (its country code). Because ChatGPT, Claude and many others also sit behind Cloudflare, `loc` is
 the same country they see for that exit IP. Cloudflare's `XX` (unknown) and `T1` (Tor) codes are
 never treated as allowed.
 
-The check deliberately uses `1.1.1.1` rather than a guarded host: the guarded hosts are in the
-blocked tables, and checking them would need a hole in the rules.
+The check deliberately uses Cloudflare's own endpoints rather than a guarded host: the guarded
+hosts are in the blocked tables, and checking them would need a hole in the rules. If
+`www.cloudflare.com` ever shares an address with a guarded service, the `1.1.1.1` fallbacks still
+answer while blocked.
 
 ### Learning IP addresses from DNS
 
@@ -440,9 +444,10 @@ Your VPN is in split-tunnel mode. Turn on "route all traffic" / "full tunnel" / 
 tunnelling in your VPN client.
 
 **"Country check failed".**
-The trace request through the tunnel failed twice. Your VPN may block `1.1.1.1`, or the tunnel is
-up but not passing traffic. Test it with
-`curl --interface utun4 https://1.1.1.1/cdn-cgi/trace` (use your own `utun` name from the panel).
+The trace request through the tunnel failed twice on every endpoint. The tunnel may be up but not
+passing traffic, or your VPN blocks Cloudflare. Test it with
+`curl --interface utun4 https://www.cloudflare.com/cdn-cgi/trace` (use your own `utun` name from
+the panel).
 
 **Blocked with my country, but the VPN app says I'm in another one.**
 Exit Guard trusts what Cloudflare sees, because that is what the services see. VPN providers

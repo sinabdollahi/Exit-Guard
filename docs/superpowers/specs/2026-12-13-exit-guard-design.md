@@ -157,7 +157,7 @@ DISABLED ───────────────▶ BLOCKED(checking) ─�
 
 ### Country check
 
-- HTTPS GET `https://1.1.1.1/cdn-cgi/trace`, socket bound to the verified utun
+- HTTPS GET `https://www.cloudflare.com/cdn-cgi/trace` (fallbacks `1.1.1.1`, `1.0.0.1`; amended in 0.1.1 because some VPNs block TLS to the DoH IPs), socket bound to the verified utun
   (`IP_BOUND_IF`), 3 s timeout, every 5 s while a tunnel exists, and at once on
   any tunnel event. Parse `ip=` and `loc=`.
 - `loc` compared to allowed ISO codes. Cloudflare's `T1` (Tor) and `XX`
