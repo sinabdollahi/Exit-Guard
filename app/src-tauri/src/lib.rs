@@ -14,6 +14,12 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
+        // macOS can kill the webview's content process while the popover sits
+        // hidden (idle, sleep, memory pressure). WebKit then shows a blank
+        // page until the app restarts, so load the page again instead.
+        .on_web_content_process_terminate(|webview| {
+            let _ = webview.reload();
+        })
         .manage(tray::LastHide::default())
         .manage(tray::Pinned::default())
         .invoke_handler(tauri::generate_handler![
