@@ -66,7 +66,7 @@ const SKELETON = `
 <div class="ob-dots" id="obDots" aria-label="Setup progress"><span></span><span></span><span></span><span></span></div>`;
 
 /** Services left off by default (Gemini can also block other Google services). */
-const OFF_BY_DEFAULT = new Set(["gemini", "grok"]);
+const OFF_BY_DEFAULT = new Set(["gemini", "grok", "figma"]);
 
 let root: HTMLElement;
 let data: Data;

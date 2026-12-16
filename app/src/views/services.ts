@@ -7,7 +7,12 @@ function row(s: Service): HTMLElement {
   el.className = "row";
   el.id = `svc-${s.id}`;
   el.setAttribute("role", "listitem");
-  const tip = s.id === "gemini" ? "While you are not protected, blocking Gemini can also block other Google services." : s.note ?? "";
+  const tip =
+    s.id === "gemini"
+      ? "While you are not protected, blocking Gemini can also block other Google services."
+      : s.id === "figma"
+        ? "While you are not protected, blocking Figma can also block other sites served from the same CDN."
+        : s.note ?? "";
   el.innerHTML = `<span class="tile">${icon(`mk-${s.id}`)}</span>
     <div class="name"><div>${esc(s.name)}</div>${s.note ? `<div class="note" title="${esc(tip)}">${icon("i-info")}${esc(s.note)}</div>` : ""}</div>
     <span class="ips"></span>

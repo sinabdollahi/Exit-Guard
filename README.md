@@ -61,7 +61,7 @@ country without any reconnect at all. Each of those can expose your real locatio
 outside the country you meant to use, often without you noticing.
 
 Exit Guard watches for all three. You choose which services to guard (ChatGPT, Claude, Gemini,
-Copilot, Perplexity, Grok, or your own domains and IPs) and which exit countries are allowed. Those
+Copilot, Perplexity, Grok, Figma, or your own domains and IPs) and which exit countries are allowed. Those
 services may leave your Mac **only** through a VPN tunnel whose exit country, as Cloudflare sees
 it, is on your list. When that is no longer true, Exit Guard blocks them at the firewall and kills
 their open connections at once. Your browser, mail, updates and everything else keep using the
@@ -73,7 +73,7 @@ makes sure the services you care about never take the wrong road.
 ## Features
 
 - **Per-service protection.** Presets for ChatGPT/OpenAI, Claude/Anthropic, Gemini, Copilot,
-  Perplexity and Grok, plus custom domains, IP addresses and IP ranges.
+  Perplexity, Grok and Figma, plus custom domains, IP addresses and IP ranges.
 - **Allowed exit countries.** Pick one or more countries. The tunnel is trusted only while
   Cloudflare places its exit IP in one of them.
 - **Instant cut on tunnel change.** VPN down, new tunnel or new VPN server: guarded traffic is
@@ -192,7 +192,9 @@ update failed, retrying", "pf was reset by another program"), others in orange.
 ### Choosing services
 
 Toggle services in the **Services** list. Gemini carries a note: it shares IP addresses with other
-Google services, so guarding it may also block other Google sites while you are blocked (see
+Google services, so guarding it may also block other Google sites while you are blocked. Figma
+carries a similar note: it is served from Amazon CloudFront, so guarding it may also block other
+sites on the same CDN addresses while you are blocked. Both are off by default (see
 [Known limitations](#known-limitations)).
 
 ### Choosing countries
@@ -377,7 +379,7 @@ These are taken word for word from the design spec.
 - **Cloudflare shares IPs.** "ChatGPT and Claude are behind Cloudflare: IPs rotate and are shared
   with other sites. Consequence (accepted, documented to users): while a service is blocked, other
   sites sharing those Cloudflare IPs are blocked on the real interface too." The same applies to
-  Gemini and other Google services.
+  Gemini and other Google services, and to Figma and other sites on Amazon CloudFront.
 - **Full-tunnel VPNs only.** "v1 supports full-tunnel VPNs (default route via a utun).
   Split-tunnel VPNs are out of scope and will stay BLOCKED; the status line says "VPN does not
   route all traffic"."

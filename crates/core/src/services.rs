@@ -109,6 +109,24 @@ static PRESETS: &[Service] = &[
         seeds: &[],
         note: None,
     },
+    Service {
+        id: "figma",
+        name: "Figma",
+        hosts: &[
+            "figma.com",
+            "www.figma.com",
+            "api.figma.com",
+            "static.figma.com",
+            "embed.figma.com",
+            "events.figma.com",
+            "mcp.figma.com",
+            "s3-alpha.figma.com",
+            "s3-alpha-sig.figma.com",
+            "s3-figma-hubfile-images-production.figma.com",
+        ],
+        seeds: &[],
+        note: Some("Shares CDN IPs with other sites"),
+    },
 ];
 
 pub fn presets() -> &'static [Service] {
@@ -120,8 +138,9 @@ pub fn preset(id: &str) -> Option<&'static Service> {
 }
 
 /// Services left off by default (Gemini can also block other Google
-/// services). Mirrors `OFF_BY_DEFAULT` in the app's onboarding.
-const OFF_BY_DEFAULT: &[&str] = &["gemini", "grok"];
+/// services, Figma other sites on its CDN). Mirrors `OFF_BY_DEFAULT` in
+/// the app's onboarding.
+const OFF_BY_DEFAULT: &[&str] = &["gemini", "grok", "figma"];
 
 /// The services onboarding selects by default.
 pub fn default_services() -> Vec<String> {
@@ -147,7 +166,8 @@ mod tests {
                 "gemini",
                 "copilot",
                 "perplexity",
-                "grok"
+                "grok",
+                "figma"
             ]
         );
     }
@@ -171,7 +191,7 @@ mod tests {
         }
     }
     #[test]
-    fn default_services_leave_gemini_and_grok_off() {
+    fn default_services_leave_gemini_grok_and_figma_off() {
         assert_eq!(
             default_services(),
             ["chatgpt", "claude", "copilot", "perplexity"]
