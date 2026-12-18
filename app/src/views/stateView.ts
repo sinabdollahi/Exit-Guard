@@ -86,7 +86,7 @@ function baseView(ev: StatusEvent, names: Names): Omit<StateView, "error"> {
   if (!cfg.enabled) {
     return {
       kind: "off", tone: "gray", title: "Off", sub: "Protection is paused",
-      help: "AI services use your normal connection.",
+      help: "Selected services use your normal connection.",
       action: { type: "enable", label: "Turn on" }, meta: false,
     };
   }

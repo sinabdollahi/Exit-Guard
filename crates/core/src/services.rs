@@ -96,11 +96,25 @@ static PRESETS: &[Service] = &[
         note: None,
     },
     Service {
-        id: "perplexity",
-        name: "Perplexity",
-        hosts: &["perplexity.ai", "www.perplexity.ai", "api.perplexity.ai"],
+        id: "spotify",
+        name: "Spotify",
+        hosts: &[
+            "spotify.com",
+            "www.spotify.com",
+            "open.spotify.com",
+            "accounts.spotify.com",
+            "api.spotify.com",
+            "apresolve.spotify.com",
+            "spclient.wg.spotify.com",
+            "dealer.spotify.com",
+            "open.spotifycdn.com",
+            "i.scdn.co",
+            "audio-fa.scdn.co",
+            "audio-ak-spotify-com.akamaized.net",
+            "audio4-ak-spotify-com.akamaized.net",
+        ],
         seeds: &[],
-        note: None,
+        note: Some("Shares CDN IPs with other sites"),
     },
     Service {
         id: "grok",
@@ -138,9 +152,9 @@ pub fn preset(id: &str) -> Option<&'static Service> {
 }
 
 /// Services left off by default (Gemini can also block other Google
-/// services, Figma other sites on its CDN). Mirrors `OFF_BY_DEFAULT` in
+/// services, Spotify and Figma other sites on their CDNs). Mirrors `OFF_BY_DEFAULT` in
 /// the app's onboarding.
-const OFF_BY_DEFAULT: &[&str] = &["gemini", "grok", "figma"];
+const OFF_BY_DEFAULT: &[&str] = &["gemini", "spotify", "grok", "figma"];
 
 /// The services onboarding selects by default.
 pub fn default_services() -> Vec<String> {
@@ -160,15 +174,7 @@ mod tests {
         let ids: Vec<_> = presets().iter().map(|s| s.id).collect();
         assert_eq!(
             ids,
-            [
-                "chatgpt",
-                "claude",
-                "gemini",
-                "copilot",
-                "perplexity",
-                "grok",
-                "figma"
-            ]
+            ["chatgpt", "claude", "gemini", "copilot", "spotify", "grok", "figma"]
         );
     }
     #[test]
@@ -191,11 +197,8 @@ mod tests {
         }
     }
     #[test]
-    fn default_services_leave_gemini_grok_and_figma_off() {
-        assert_eq!(
-            default_services(),
-            ["chatgpt", "claude", "copilot", "perplexity"]
-        );
+    fn default_services_match_onboarding() {
+        assert_eq!(default_services(), ["chatgpt", "claude", "copilot"]);
     }
     #[test]
     fn gemini_has_shared_ip_note() {

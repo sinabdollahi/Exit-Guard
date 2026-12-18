@@ -303,8 +303,12 @@ protection is on with the default services. Pick your countries again.";
 /// message for status.
 pub fn load_config(path: &Path) -> (Config, Option<String>) {
     let err = match fs::read(path) {
-        Ok(b) => match serde_json::from_slice(&b) {
-            Ok(c) => return (c, None),
+        Ok(b) => match serde_json::from_slice::<Config>(&b) {
+            Ok(mut c) => {
+                // Retire the old preset without opting existing users into Spotify.
+                c.services.retain(|id| id != "perplexity");
+                return (c, None);
+            }
             Err(e) => {
                 let mut bak = path.as_os_str().to_owned();
                 bak.push(".corrupt");
@@ -797,6 +801,16 @@ mod tests {
         let p = h.dir.join("config.json");
         let _ = fs::remove_file(&p);
         assert_eq!(load_config(&p), (Config::default(), None));
+    }
+
+    #[test]
+    fn upgrade_drops_perplexity_without_enabling_spotify() {
+        let h = harness(false);
+        let p = h.dir.join("config.json");
+        fs::write(&p, r#"{"services":["claude","perplexity","figma"]}"#).unwrap();
+        let (c, err) = load_config(&p);
+        assert_eq!(err, None);
+        assert_eq!(c.services, ["claude", "figma"]);
     }
 
     #[test]

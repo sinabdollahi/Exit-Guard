@@ -12,7 +12,7 @@ const SKELETON = `
     <div class="center">
       <svg class="hero-icon" aria-hidden="true"><use href="#appicon"/></svg>
       <h3>Welcome to Exit Guard</h3>
-      <p class="body">Your AI apps reach the internet only through a VPN in a country you allow, and are cut off the moment that stops being true.</p>
+      <p class="body">Your selected services reach the internet only through a VPN in a country you allow, and are cut off the moment that stops being true.</p>
     </div>
     <div class="actions"><button class="btn-push btn-lg" data-next>Get started</button></div>
   </div>
@@ -66,7 +66,7 @@ const SKELETON = `
 <div class="ob-dots" id="obDots" aria-label="Setup progress"><span></span><span></span><span></span><span></span></div>`;
 
 /** Services left off by default (Gemini can also block other Google services). */
-const OFF_BY_DEFAULT = new Set(["gemini", "grok", "figma"]);
+const OFF_BY_DEFAULT = new Set(["gemini", "spotify", "grok", "figma"]);
 
 let root: HTMLElement;
 let data: Data;

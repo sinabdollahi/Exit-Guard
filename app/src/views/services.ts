@@ -10,8 +10,8 @@ function row(s: Service): HTMLElement {
   const tip =
     s.id === "gemini"
       ? "While you are not protected, blocking Gemini can also block other Google services."
-      : s.id === "figma"
-        ? "While you are not protected, blocking Figma can also block other sites served from the same CDN."
+      : s.id === "figma" || s.id === "spotify"
+        ? `While you are not protected, blocking ${s.name} can also block other sites served from the same CDN.`
         : s.note ?? "";
   el.innerHTML = `<span class="tile">${icon(`mk-${s.id}`)}</span>
     <div class="name"><div>${esc(s.name)}</div>${s.note ? `<div class="note" title="${esc(tip)}">${icon("i-info")}${esc(s.note)}</div>` : ""}</div>

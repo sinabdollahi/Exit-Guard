@@ -6,7 +6,7 @@
 
 **A per-service, per-country VPN kill switch for the macOS menu bar.**
 
-Your AI services reach the internet only through a VPN that exits in a country you allow.<br>
+Your selected services reach the internet only through a VPN that exits in a country you allow.<br>
 The moment that stops being true, their connections are cut. Everything else keeps working.
 
 [![Latest release](https://img.shields.io/github/v/release/sinabdollahi/Exit-Guard)](https://github.com/sinabdollahi/Exit-Guard/releases/latest)
@@ -61,7 +61,7 @@ country without any reconnect at all. Each of those can expose your real locatio
 outside the country you meant to use, often without you noticing.
 
 Exit Guard watches for all three. You choose which services to guard (ChatGPT, Claude, Gemini,
-Copilot, Perplexity, Grok, Figma, or your own domains and IPs) and which exit countries are allowed. Those
+Copilot, Spotify, Grok, Figma, or your own domains and IPs) and which exit countries are allowed. Those
 services may leave your Mac **only** through a VPN tunnel whose exit country, as Cloudflare sees
 it, is on your list. When that is no longer true, Exit Guard blocks them at the firewall and kills
 their open connections at once. Your browser, mail, updates and everything else keep using the
@@ -73,7 +73,7 @@ makes sure the services you care about never take the wrong road.
 ## Features
 
 - **Per-service protection.** Presets for ChatGPT/OpenAI, Claude/Anthropic, Gemini, Copilot,
-  Perplexity, Grok and Figma, plus custom domains, IP addresses and IP ranges.
+  Spotify, Grok and Figma, plus custom domains, IP addresses and IP ranges.
 - **Allowed exit countries.** Pick one or more countries. The tunnel is trusted only while
   Cloudflare places its exit IP in one of them.
 - **Instant cut on tunnel change.** VPN down, new tunnel or new VPN server: guarded traffic is
@@ -194,7 +194,9 @@ update failed, retrying", "pf was reset by another program"), others in orange.
 Toggle services in the **Services** list. Gemini carries a note: it shares IP addresses with other
 Google services, so guarding it may also block other Google sites while you are blocked. Figma
 carries a similar note: it is served from Amazon CloudFront, so guarding it may also block other
-sites on the same CDN addresses while you are blocked. Both are off by default (see
+sites on the same CDN addresses while you are blocked. Spotify also shares CDN addresses.
+Its preset covers common login, web player and audio hosts. Regional playback servers may use
+other addresses. All three are off by default (see
 [Known limitations](#known-limitations)).
 
 ### Choosing countries

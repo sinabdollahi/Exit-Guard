@@ -91,7 +91,7 @@ const PANELS: Record<HelperPanel, { title: string; body: string; button: string 
   },
   removed: {
     title: "Exit Guard uninstalled",
-    body: "The helper, its firewall rules and your settings were removed. AI services use your normal connection. You can quit now.",
+    body: "The helper, its firewall rules and your settings were removed. Selected services use your normal connection. You can quit now.",
     button: "Reinstall",
   },
 };

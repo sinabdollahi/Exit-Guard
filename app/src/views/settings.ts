@@ -24,7 +24,7 @@ export function init(root: HTMLElement, close: () => void, onUninstalled: () => 
     <div class="group settings mt">
       <button class="row-btn" id="uninstallBtn">Uninstall Exit Guard…</button>
       <div class="confirm" id="uninstallConfirm" hidden>
-        <p><strong>Uninstall Exit Guard?</strong>This removes the helper, its firewall rules and your settings. AI services will use your normal connection. You may be asked for your Mac password.</p>
+        <p><strong>Uninstall Exit Guard?</strong>This removes the helper, its firewall rules and your settings. Selected services will use your normal connection. You may be asked for your Mac password.</p>
         <div class="btns"><button class="btn-plain" id="uninstallCancel">Cancel</button><button class="btn-push danger" id="uninstallGo">Uninstall</button></div>
       </div>
     </div>`;
